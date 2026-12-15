@@ -1,6 +1,6 @@
 # Faz 10: Güvenlik kontrolü, test ve yayın hazırlığı
 
-**Durum:** Başlanmadı
+**Durum:** Derleme ve gizli dosya kontrolü geçti. Canlı yetki turu, ekran turu ve yayın bekliyor. Tamamlandı değil.
 
 ## 1. Faz numarası ve adı
 
@@ -28,8 +28,8 @@ Mevcut yığın. Vercel platformu. Yeni paket kurulmaz. Sürümler `TECH_STACK.m
 - [ ] İki şantiye arasında sızıntı turu yap: görev, rapor, malzeme, dosya, İSG kaydı.
 - [ ] Finans turu: şef ve çalışan sıfır satır.
 - [ ] Pasif hesap giriş yapamaz.
-- [ ] `.env` ve hizmet anahtarının Git geçmişinde olmadığını kontrol et.
-- [ ] `npm run build` üretim çıktısını al.
+- [x] `.env` ve hizmet anahtarının Git geçmişinde olmadığını kontrol et.
+- [x] `npm run build` üretim çıktısını al.
 - [ ] 375px, 768px ve 1280px genişlikte giriş, liste ve form turu yap.
 - [ ] Vercel projesine yalnız `VITE_SUPABASE_URL` ve `VITE_SUPABASE_ANON_KEY` tanımla.
 - [ ] Kullanıcı yayın isterse GitHub `main` dalını Vercel’e bağla. İstemezse hazırlık notuyla fazı bırak.
@@ -67,9 +67,9 @@ Yükleniyor, boş kayıt ve hata durumları giriş, şantiye, görev, talep, fin
 - [ ] RLS listesinde uygulamaya ait her tablo açıktır.
 - [ ] Çapraz şantiye turu boş döner. İSG kayıtları da boş döner.
 - [ ] Finans turu admin dışına kapalıdır.
-- [ ] Üretim derlemesi başarılıdır.
+- [x] Üretim derlemesi başarılıdır.
 - [ ] Üç ekran genişliği turu not edilmiştir.
-- [ ] Gizli dosya depoya girmemiştir.
+- [x] Gizli dosya depoya girmemiştir.
 
 ## 15. Tamamlanma kriterleri
 

@@ -40,6 +40,10 @@ Sistemde üç temel kullanıcı rolü bulunacaktır:
 | GitHub | Kaynak kod yönetimi |
 | Vercel | Yayınlama platformu |
 
+## Kurulum
+
+Bağımlılıkları kurmak için `npm install`, geliştirme sunucusunu açmak için `npm run dev` çalıştırılır. Ortam değişkeni adları `.env.example` içindedir; gerçek değerler `.env` dosyasına yazılır ve depoya girmez.
+
 ## Proje Durumu
 
 Proje şu anda planlama ve dokümantasyon aşamasındadır. Belirlenen özellikler geliştirme sürecinde aşamalı olarak uygulanacaktır.

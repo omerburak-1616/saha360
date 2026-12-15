@@ -1,6 +1,6 @@
 # Faz 4: Giriş, oturum ve rol yönlendirmesi
 
-**Durum:** Başlanmadı
+**Durum:** Kod yazıldı, canlı doğrulama bekliyor
 
 ## 1. Faz numarası ve adı
 

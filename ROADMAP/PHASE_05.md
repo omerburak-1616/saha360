@@ -1,6 +1,6 @@
 # Faz 5: Admin paneli, şantiye ve personel
 
-**Durum:** Başlanmadı
+**Durum:** Kod yazıldı, canlı doğrulama bekliyor
 
 ## 1. Faz numarası ve adı
 

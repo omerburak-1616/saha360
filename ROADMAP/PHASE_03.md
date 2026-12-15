@@ -1,6 +1,6 @@
 # Faz 3: Supabase, PostgreSQL ve satır düzeyi güvenlik
 
-**Durum:** Başlanmadı
+**Durum:** Dosyalar hazır. Supabase projesi, SQL uygulaması ve deneme sorguları bekliyor.
 
 ## 1. Faz numarası ve adı
 
@@ -26,7 +26,7 @@ Faz 1 tamam. Faz 2 tamam ve onaylı. Kullanıcının Supabase hesabı vardır. U
 
 - [ ] Supabase projesini oluştur. PostgreSQL sürümünü panelden not et.
 - [ ] `.env` değerlerini doldur. `.env.example` gerçek değer almaz.
-- [ ] `src/lib/supabase.ts` içinde tek istemci oluştur. Eksik ortam değişkeninde anlaşılır Türkçe hata ver.
+- [x] `src/lib/supabase.ts` içinde tek istemci oluştur. Eksik ortam değişkeninde anlaşılır Türkçe hata ver.
 - [ ] `supabase/schema.sql` dosyasına tabloları yaz: `profiles`, `sites`, `site_members`, `announcements`, `tasks`, `daily_reports`, `materials`, `material_requests`, `stock_movements`, `finance_entries`, `documents`.
 - [ ] Her tabloda RLS aç. Politika özeti aşağıdaki veri bölümündedir.
 - [ ] İndeksleri ekle: `site_members(user_id)`, `tasks(site_id, assignee_id)`, `finance_entries(site_id, entry_date)`.

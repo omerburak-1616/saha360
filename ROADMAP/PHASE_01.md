@@ -1,6 +1,6 @@
 # Faz 1: Proje kurulumu ve temel mimari
 
-**Durum:** Başlanmadı
+**Durum:** Onay bekliyor
 
 ## 1. Faz numarası ve adı
 
@@ -24,14 +24,14 @@ Sürümler `TECH_STACK.md` içindedir: create-vite 9.4.1, React 19.3.1, TypeScri
 
 ## 6. Yapılacak görevler
 
-- [ ] Şablonu depo köküne kur. Klasör dolu olduğu için Vite reddederse geçici klasör kullan; `README.md`, `ROADMAP/`, `.cursor/` ve makale dosyasını silme.
-- [ ] `npm install` sonrası `package-lock.json` içindeki React, TypeScript, Vite ve Tailwind sürümlerini `TECH_STACK.md` ile karşılaştır.
-- [ ] Tailwind 4’ü Vite eklentisiyle bağla. `src/index.css` içine `@import "tailwindcss";` yaz. `npx tailwindcss init` ve `@tailwind` satırlarını kullanma.
-- [ ] Klasörleri oluştur: `src/app`, `src/components/ui`, `src/components/layout`, `src/features`, `src/lib`, `src/types`, `supabase`.
-- [ ] `src/app/router.tsx` içinde `/` yolunu boş karşılama sayfasına bağla.
-- [ ] `.env.example` oluştur: `VITE_SUPABASE_URL` ve `VITE_SUPABASE_ANON_KEY` boş örnek değer taşısın.
-- [ ] `.gitignore` içine `node_modules/`, `dist/`, `.env`, `.env.local`, `.env.*.local` ekle.
-- [ ] `npm run dev` ve `npm run build` komutlarını çalıştır.
+- [x] Şablonu depo köküne kur. Klasör dolu olduğu için Vite reddederse geçici klasör kullan; `README.md`, `ROADMAP/`, `.cursor/` ve makale dosyasını silme.
+- [x] `npm install` sonrası `package-lock.json` içindeki React, TypeScript, Vite ve Tailwind sürümlerini `TECH_STACK.md` ile karşılaştır.
+- [x] Tailwind 4’ü Vite eklentisiyle bağla. `src/index.css` içine `@import "tailwindcss";` yaz. `npx tailwindcss init` ve `@tailwind` satırlarını kullanma.
+- [x] Klasörleri oluştur: `src/app`, `src/components/ui`, `src/components/layout`, `src/features`, `src/lib`, `src/types`, `supabase`.
+- [x] `src/app/router.tsx` içinde `/` yolunu boş karşılama sayfasına bağla.
+- [x] `.env.example` oluştur: `VITE_SUPABASE_URL` ve `VITE_SUPABASE_ANON_KEY` boş örnek değer taşısın.
+- [x] `.gitignore` içine `node_modules/`, `dist/`, `.env`, `.env.local`, `.env.*.local` ekle.
+- [x] `npm run dev` ve `npm run build` komutlarını çalıştır.
 
 ## 7. Oluşturulacak dosyalar
 
@@ -63,10 +63,10 @@ Sayfa, Faz 2 paletinin zemin rengini (`#f4f1ea`) ve koyu metni kullanır. Ayrı 
 
 ## 14. Test ve kontrol listesi
 
-- [ ] `npm run dev` sayfayı açar.
-- [ ] `npm run build` hatasız biter.
-- [ ] `git status` çıktısında `.env` görünmez.
-- [ ] Tarayıcıda başlık görünür ve konsol temizdir.
+- [x] `npm run dev` sayfayı açar.
+- [x] `npm run build` hatasız biter.
+- [x] `git status` çıktısında `.env` görünmez.
+- [x] Tarayıcıda başlık görünür ve konsol temizdir.
 
 ## 15. Tamamlanma kriterleri
 

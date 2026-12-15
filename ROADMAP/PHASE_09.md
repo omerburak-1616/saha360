@@ -1,6 +1,6 @@
 # Faz 9: İş sağlığı ve güvenliği takip kayıtları
 
-**Durum:** Başlanmadı
+**Durum:** Kod hazır, onay bekliyor
 
 ## 1. Faz numarası ve adı
 

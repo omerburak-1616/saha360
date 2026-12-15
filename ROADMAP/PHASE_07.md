@@ -1,6 +1,6 @@
 # Faz 7: Malzeme talebi ve stok
 
-**Durum:** Başlanmadı
+**Durum:** Kod hazır, veritabanı betiği ve onay bekliyor
 
 ## 1. Faz numarası ve adı
 

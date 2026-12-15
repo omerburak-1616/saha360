@@ -1,6 +1,6 @@
 # Faz 2: Tasarım sistemi ve responsive kabuk
 
-**Durum:** Başlanmadı
+**Durum:** Onay bekliyor
 
 ## 1. Faz numarası ve adı
 
@@ -24,12 +24,12 @@ React 19.3.1, Tailwind CSS 4.3.5, `@tailwindcss/vite` 4.3.5. Yazı tipi: Source 
 
 ## 6. Yapılacak görevler
 
-- [ ] Renk, yazı ve aralık belirteçlerini `src/index.css` içinde `@theme` ile tanımla. Kurallar `frontend-design.mdc` ile aynıdır.
-- [ ] `src/components/ui` altına Button, TextField, Card, DataTable, Badge, EmptyState, Spinner, Toast ekle.
-- [ ] `AppShell` yaz: masaüstünde 240px sol menü, 1024px altında açılır üst menü.
-- [ ] Üç örnek kabuk sayfası ekle: `/admin`, `/sef`, `/calisan`. Menü öğeleri role göre sabit metindir; henüz koruma yoktur.
-- [ ] Her kabukta bir boş durum örneği göster.
-- [ ] 375px, 768px ve 1280px genişlikte hizalamayı kontrol et.
+- [x] Renk, yazı ve aralık belirteçlerini `src/index.css` içinde `@theme` ile tanımla. Kurallar `frontend-design.mdc` ile aynıdır.
+- [x] `src/components/ui` altına Button, TextField, Card, DataTable, Badge, EmptyState, Spinner, Toast ekle.
+- [x] `AppShell` yaz: masaüstünde 240px sol menü, 1024px altında açılır üst menü.
+- [x] Üç örnek kabuk sayfası ekle: `/admin`, `/sef`, `/calisan`. Menü öğeleri role göre sabit metindir; henüz koruma yoktur.
+- [x] Her kabukta bir boş durum örneği göster.
+- [x] 375px, 768px ve 1280px genişlikte hizalamayı kontrol et.
 
 ## 7. Oluşturulacak dosyalar
 
@@ -61,11 +61,11 @@ Zemin `#f4f1ea`, yüzey `#fffdf8`, metin `#1c1915`, vurgu `#b45309`. İç içe k
 
 ## 14. Test ve kontrol listesi
 
-- [ ] Üç kabuk yolu açılır.
-- [ ] 375px genişlikte menü içeriğin üstüne binmez.
-- [ ] Tablo 768px genişlikte yatay kayar, sayfa taşmaz.
-- [ ] Girdiye etiket tıklanınca odak gelir.
-- [ ] `npm run build` başarılıdır.
+- [x] Üç kabuk yolu açılır.
+- [x] 375px genişlikte menü içeriğin üstüne binmez.
+- [x] Tablo 768px genişlikte yatay kayar, sayfa taşmaz.
+- [x] Girdiye etiket tıklanınca odak gelir.
+- [x] `npm run build` başarılıdır.
 
 ## 15. Tamamlanma kriterleri
 

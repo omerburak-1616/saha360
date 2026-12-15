@@ -1,6 +1,6 @@
 # Faz 8: Gelir-gider, grafikler ve belgeler
 
-**Durum:** Başlanmadı
+**Durum:** Kod hazır, canlı onay bekliyor
 
 ## 1. Faz numarası ve adı
 

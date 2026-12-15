@@ -1,6 +1,6 @@
 # Faz 6: Görev takibi ve günlük faaliyet
 
-**Durum:** Başlanmadı
+**Durum:** Kod hazır, rol denemesi ve onay bekliyor
 
 ## 1. Faz numarası ve adı
 
