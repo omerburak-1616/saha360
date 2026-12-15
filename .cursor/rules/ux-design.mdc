@@ -1,0 +1,19 @@
+---
+description: Menü, form, boş durum, yükleniyor ve rol bazlı arayüz
+globs: "**/*.{tsx,css}"
+alwaysApply: false
+---
+
+# Kullanıcı deneyimi
+
+- Arayüz dili Türkçedir.
+- Menüde yalnızca rolün yapabildiği işler durur. Gizli menü, veritabanı yetkisinin yerine geçmez.
+- Bir işlem en fazla üç adımda biter: liste, form, onay.
+- Her liste üç durum gösterir: yükleniyor, boş kayıt, hata.
+- Boş kayıtta ne yapılacağı yazılır. Örnek: “Bu şantiyede görev yok. Yeni görev ekleyin.”
+- Başarılı kayıt, kısa bir bildirimle doğrulanır ve listeye dönülür.
+- Hata, alanın yanında ve düz Türkçe olur. “Invalid input” yazılmaz.
+- Formda zorunlu alan işaretlidir. Gönder düğmesi işlem bitene kadar yeniden basılamaz.
+- Silme işlemi neyin silineceğini söyleyen bir onay ister.
+- Çalışan ekranı görev ve talep üzerine kuruludur. Admin ekranı şantiye ve özet üzerine kuruludur. Aynı menü üç role kopyalanmaz.
+- Tarih ve para Türkiye biçimindedir: `15.12.2026`, `1.250,00 TL`.

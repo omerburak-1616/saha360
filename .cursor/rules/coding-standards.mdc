@@ -1,0 +1,29 @@
+---
+description: TypeScript, dosya adları, hata yönetimi ve mevcut klasör yapısı
+globs: "**/*.{ts,tsx}"
+alwaysApply: false
+---
+
+# Kod standardı
+
+- Bileşenler işlevdir. `any` kullanılmaz. Türler `src/types` altındadır.
+- Dosya adı: bileşen `SiteList.tsx`, kanca `useTasks.ts`, tür `task.ts`.
+- Bir dosya bir iş yapar. Aynı form doğrulaması ikinci kez kopyalanmaz; `src/features/<modul>` içinde ortak işleve alınır.
+- Mevcut klasörler korunur. Yeni bir `utils` ormanı açılmaz.
+- Ağ ve veritabanı çağrısı bileşenin içinde dağılmaz; ilgili `features/<modul>/api.ts` dosyasındadır.
+- Hata yutulmaz. Kullanıcıya Türkçe mesaj verilir; konsola ayrıntı yalnız geliştirmede yazılır.
+
+```tsx
+// Yanlış: hatayı gizlemek
+try { await saveTask(input); } catch { return null; }
+
+// Doğru: çağıran ekran mesajı gösterir
+try {
+  await saveTask(input);
+} catch (error) {
+  throw new Error("Görev kaydedilemedi.");
+}
+```
+
+- Dışarıdan gelen alanlar kayıttan önce doğrulanır: boş başlık, negatif miktar, geçersiz tarih.
+- Yorum, ancak niyet koddan okunmuyorsa yazılır.

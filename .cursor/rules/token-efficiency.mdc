@@ -1,0 +1,15 @@
+---
+description: Yalnızca görev için gereken dosyaları okur ve küçük değişiklik yapar
+alwaysApply: true
+---
+
+# Token verimliliği
+
+- Aktif faz dosyasını oku. Tüm `ROADMAP/` klasörünü tarama.
+- Sürüm gerekiyorsa yalnızca `ROADMAP/TECH_STACK.md`.
+- Aynı dosyayı, değişmediği hâlde yeniden okuma.
+- Arama dar olsun: modül adı, dosya yolu veya sembol.
+- Görevle ilgisi olmayan refaktör, yeni paket ve yeni dosya ekleme.
+- Bir sohbette birbirinden bağımsız iki modül geliştirme.
+- Çözüm, çalışan en küçük değişikliktir.
+- Uzun tekrarlı açıklama yazma. Rapor kısa ve doğrulanabilir olsun.

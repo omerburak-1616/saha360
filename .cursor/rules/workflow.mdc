@@ -1,0 +1,21 @@
+---
+description: Faz sırası, onay, test dürüstlüğü ve Türkçe rapor
+alwaysApply: true
+---
+
+# Çalışma düzeni
+
+- Bir sohbetin tek ana hedefi, kullanıcının söylediği fazdır.
+- Kullanıcı istemeden sonraki faza veya başka modüle geçilmez.
+- Faz dosyasındaki madde, ancak çalıştığı görülünce işaretlenir.
+- Test çalıştırılmadıysa test edilmiş yazılmaz. Komut ve sonuç rapora girer.
+- Hata varsa sonraki işe geçilmez; önce o hata düzeltilir.
+- Commit ve push yalnızca kullanıcı açıkça isterse yapılır. `origin` değiştirilmez.
+- `.env` ve hizmet anahtarı commit edilmez.
+- Rapor Türkçe olur: ne değişti, neden, nasıl doğrulandı, ne kaldı.
+- Öğrenci başlangıç düzeyindedir. Yeni bir komutun ne yaptığı bir cümleyle söylenir.
+- Web arayüzü değişince ilgili akış tarayıcıda denenir: tıklama, form, rol ve boş durum.
+
+## Faz kapanışı
+
+Kullanıcı fazı onaylamadan faz dosyası “tamamlandı” yapılmaz. Onay metninde çalışan özellik, denenmeyen kenar ve bilinen sınır yazılır.

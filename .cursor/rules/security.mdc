@@ -1,0 +1,44 @@
+---
+description: Auth, RLS, şantiye sınırı, gizli anahtar ve dosya erişimi
+alwaysApply: true
+---
+
+# Güvenlik
+
+Arayüzde düğme veya menü gizlemek yetkilendirme değildir. Her tablo için PostgreSQL RLS açıktır. İstemci yalnızca Supabase anon anahtarını kullanır. Hizmet rolü anahtarı tarayıcıya ve depoya girmez.
+
+## Kimlik
+
+- Giriş Supabase Auth e-posta ve parola iledir.
+- Oturum çerezi Supabase istemcisinin kalıcı oturumundadır. Belirteç `localStorage`’a elle yazılmaz.
+- Hesabı Admin oluşturur. Herkese açık kayıt kapalıdır.
+- Parola sıfırlama Supabase akışındadır. Parola düz metin olarak saklanmaz.
+
+## Roller ve şantiye
+
+- Rol `profiles.role` alanındadır: `admin`, `santiye_sefi`, `calisan`.
+- Şef ve çalışan `site_members` ile bir veya daha fazla şantiyeye bağlıdır.
+- Sorgu, kullanıcının üye olduğu `site_id` ile sınırlanır. Admin tüm şantiyeleri okur.
+- Çalışan görevde yalnızca kendi satırının durumunu günceller. Başkasının görevi, personel kaydı ve finans satırı ona kapalıdır.
+- Gelir-gider politikası: yalnızca `admin` rolü okur ve yazar.
+- Yeni tablo eklenince aynı fazda RLS politikası da eklenir. Politikasız tablo tamamlanmış sayılmaz.
+
+## Form ve hatalar
+
+- Sunucuya giden her yazma, tür ve aralık kontrolünden geçer.
+- Kullanıcıya dönen hata, tablo adı, SQL, anahtar veya yığın izi içermez.
+- “Bu işlem için yetkiniz yok.” ve “Kayıt bulunamadı.” yeterlidir.
+
+## Gizliler
+
+- Gerçek değerler `.env` içindedir. Örnek dosya `.env.example` yalnızca anahtar adlarını taşır.
+- `VITE_` ile başlayan değişken tarayıcıya gider. Bu yüzden oraya yalnızca URL ve anon anahtar konur.
+- Günlük ve ekran görüntüsünde anahtar gösterilmez.
+
+## Dosya
+
+- Kova özeldir. Herkese açık kova kullanılmaz.
+- İndirme, imzalı ve süresi sınırlı adresle olur.
+- Kabul: JPEG, PNG, WebP, PDF. Üst sınır 5 MB.
+- Dosya yolu `site_id` ile başlar. Üye olunmayan şantiyenin dosyası için Storage politikası reddeder.
+- Dosya adı depoda yeniden üretilir. Kullanıcının verdiği ad yalnızca görünen addır.

@@ -1,0 +1,18 @@
+---
+description: Sorgu, sayfalama, render ve mobil hız sınırları
+globs: "**/*.{ts,tsx}"
+alwaysApply: false
+---
+
+# Performans
+
+- Liste sorgusu gereken sütunları seçer. `select("*")` kullanılmaz.
+- Liste en fazla 20 satır getirir. Sonraki sayfa ayrıca istenir.
+- Aynı ekranda aynı sorgu iki kez atılmaz. Veri, o sayfanın yüklemesinde bir kez alınır.
+- Filtre değişmeden listeyi yeniden çekme.
+- Büyük bileşen (grafik, dosya önizleme) ilgili sayfada `React.lazy` ile yüklenir.
+- Liste satırı, değişmeyen parçaları gereksiz yere yeniden oluşturmaz. Satır bileşeni ayrıdır.
+- Görsel gösterilmeden önce uzun kenarı 1600 px ile sınırlanır. Tam dosya yalnızca indirilince alınır.
+- PostgreSQL’de sık süzülen alanlara indeks: `site_members(user_id)`, `tasks(site_id, assignee_id)`, `finance_entries(site_id, entry_date)`.
+- Dashboard tek dev sorguda her modülü birleştirmez. Her kart kendi dar sorgusudur.
+- Mobilde animasyon ve gölge sınırlı kalır. İlk ekran, grafik paketi inmeden de başlık ve kartları gösterir.

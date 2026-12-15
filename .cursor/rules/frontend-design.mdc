@@ -1,0 +1,37 @@
+---
+description: Renk, tipografi, boşluk, responsive düzen ve erişilebilirlik
+globs: "**/*.{tsx,css}"
+alwaysApply: false
+---
+
+# Arayüz tasarımı
+
+Saha360 saha yazılımı gibi görünür: sakin zemin, koyu mürekkep metin, tek vurgulu amber. Mor degrade, cam kart ve rastgele gölge kullanılmaz.
+
+## Belirteçler
+
+- Zemin `#f4f1ea`, yüzey `#fffdf8`, metin `#1c1915`, ikincil metin `#5c564c`.
+- Vurgu `#b45309`. Tehlike `#9f1239`. Başarı `#3f6212`.
+- Yazı: `Source Sans 3`. Başlık 1.5rem, gövde 1rem, yardımcı 0.875rem.
+- Köşe 8px. Kart iç boşluğu 16px. Bölümler arası 24px.
+- Bu değerler Tailwind `@theme` içinde bir kez tanımlanır. Ekranlarda ham renk tekrarlanmaz.
+
+## Düzen
+
+- Masaüstü: sol menü 240px, içerik en fazla 1120px.
+- Tablet: menü daralır, tablolar yatay kayar.
+- Telefon: menü üstte açılır, formlar tek sütun, birincil düğme tam genişlik.
+- Kırılım noktaları: 640px, 1024px. Yeni kırılım eklenmez.
+- Hizalama 8px ızgaradadır. İç içe kart kullanılmaz.
+
+## Bileşen
+
+Düğme, girdi, seçim, kart, tablo, rozet, boş durum ve bildirim `src/components/ui` altındadır. Sayfa bunları birleştirir; kendi düğme rengini tanımlamaz.
+
+## Erişilebilirlik
+
+- Her girdiye etiket bağlanır. Sadece placeholder etiket sayılmaz.
+- Odak halkası görünür.
+- Renk tek başına durum anlatmaz; rozet metin de taşır.
+- Karşıtlık: metin zemin üzerinde koyu mürekkep kalır. Amber yalnızca düğme ve küçük vurgudadır; uzun metin amber olmaz.
+- İkon düğmesinin erişilebilir adı vardır.

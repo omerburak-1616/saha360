@@ -1,0 +1,34 @@
+---
+description: Saha360 amacı, rolleri, modülleri, mimarisi ve kapsam sınırı
+alwaysApply: true
+---
+
+# Saha360
+
+Şantiyelerin dijital yönetim merkezi. Web uygulaması: React, TypeScript, Vite, Tailwind CSS, Supabase, PostgreSQL, Recharts. Yayın hedefi Vercel. Sürümler `ROADMAP/TECH_STACK.md` içindedir.
+
+## Roller
+
+- **Admin:** şantiyeler, hesaplar, duyurular, tüm operasyon kayıtları, gelir-gider.
+- **Şantiye şefi:** yalnızca atandığı şantiye; personel listesi, görev, günlük faaliyet, malzeme talebi ve stok.
+- **Çalışan:** kendi görevleri, görev durumu, kendi şantiyesinin duyuruları, malzeme talebi oluşturma.
+
+Gelir-gider yalnızca Admin’dedir. Hesabı Admin oluşturur. Açık kayıt yoktur.
+
+## Modüller
+
+Kimlik, şantiye, personel, duyuru, görev, günlük faaliyet, malzeme talebi, stok, gelir-gider, grafik, fotoğraf ve belge.
+
+## Mimari
+
+Tarayıcı React uygulaması `@supabase/supabase-js` ile Supabase’e bağlanır. Kimlik Supabase Auth, veriler PostgreSQL, dosyalar özel Storage kovasıdır. Yetki kaynağı RLS’dir. Arayüz aynı kuralı gösterir; tek başına uygulamaz.
+
+Klasör: `src/app` yönlendirme, `src/components/ui` ortak parçalar, `src/components/layout` kabuk, `src/features/<modul>` ekranlar, `src/lib` istemci, `src/types` türler, `supabase/` SQL.
+
+## Sınırlar
+
+Bordro, resmî muhasebe, e-fatura, native uygulama, çevrimdışı mod ve Realtime yoktur. Kapsamı büyüten paket eklenmez.
+
+## Plan dosyaları
+
+Aktif işin faz dosyası: `ROADMAP/PHASE_0N.md`. Genel sıra: `ROADMAP/ROADMAP.md`. Başka fazın görev listesini okuma.
