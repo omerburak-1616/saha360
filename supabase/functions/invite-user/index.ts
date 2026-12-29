@@ -172,12 +172,25 @@ Deno.serve(async (request) => {
     .select("id, role, is_active")
     .eq("id", caller.id)
     .maybeSingle();
-  if (profileError || !profile || profile.is_active !== true) {
+  if (profileError) {
+    console.error(
+      "invite-user 403: profil sorgusu başarısız",
+      profileError.message,
+    );
+    return json(403, { error: "Bu işlem için yetkiniz yok." });
+  }
+  if (!profile) {
+    console.error("invite-user 403: profil bulunamadı");
+    return json(403, { error: "Bu işlem için yetkiniz yok." });
+  }
+  if (profile.is_active !== true) {
+    console.error("invite-user 403: hesap pasif");
     return json(403, { error: "Bu işlem için yetkiniz yok." });
   }
 
   if (profile.role === "santiye_sefi") {
     if (role !== "calisan") {
+      console.error("invite-user 403: istenen rol yetkisiz");
       return json(403, { error: "Bu işlem için yetkiniz yok." });
     }
     const { data: membership, error: memberError } = await admin
@@ -186,10 +199,19 @@ Deno.serve(async (request) => {
       .eq("site_id", siteId)
       .eq("user_id", caller.id)
       .maybeSingle();
-    if (memberError || !membership) {
+    if (memberError) {
+      console.error(
+        "invite-user 403: şefin seçilen şantiyede yetkisi yok (üyelik sorgusu başarısız)",
+        memberError.message,
+      );
+      return json(403, { error: "Bu işlem için yetkiniz yok." });
+    }
+    if (!membership) {
+      console.error("invite-user 403: şefin seçilen şantiyede yetkisi yok");
       return json(403, { error: "Bu işlem için yetkiniz yok." });
     }
   } else if (profile.role !== "admin") {
+    console.error("invite-user 403: kullanıcı rolü yetkisiz");
     return json(403, { error: "Bu işlem için yetkiniz yok." });
   }
 
