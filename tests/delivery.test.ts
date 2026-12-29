@@ -80,7 +80,10 @@ test("davet tetikleyicisi yalnız Auth davetini kabul eder", () => {
 test("davet işlevi JWT kimliğini sunucuda doğrular", () => {
   const source = readFileSync("supabase/functions/invite-user/index.ts", "utf8");
   assert.match(source, /auth\.getUser\(jwt\)/);
-  assert.match(source, /SUPABASE_SERVICE_ROLE_KEY/);
+  assert.match(source, /SUPABASE_SECRET_KEYS/);
+  assert.match(source, /sb_secret_/);
+  assert.match(source, /headers\.set\("apikey"/);
+  assert.match(source, /headers\.delete\("Authorization"\)/);
   assert.doesNotMatch(source, /VITE_SUPABASE/);
 });
 

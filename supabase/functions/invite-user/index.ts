@@ -1,4 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 
 const STAFF_ROLES = new Set(["santiye_sefi", "calisan"]);
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -37,6 +37,55 @@ function bearerToken(header: string): string {
   return header.slice(7).trim();
 }
 
+function namedEnvKey(envName: string, keyName: string): string {
+  const raw = Deno.env.get(envName) ?? "";
+  if (!raw) {
+    return "";
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") {
+      return "";
+    }
+    const value = (parsed as Record<string, unknown>)[keyName];
+    return typeof value === "string" ? value.trim() : "";
+  } catch {
+    return "";
+  }
+}
+
+function adminKey(): string {
+  const secret = namedEnvKey("SUPABASE_SECRET_KEYS", "default");
+  if (secret) {
+    return secret;
+  }
+  return (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "").trim();
+}
+
+function createAdminClient(supabaseUrl: string, key: string) {
+  const auth = { persistSession: false, autoRefreshToken: false };
+  if (!key.startsWith("sb_secret_")) {
+    return createClient(supabaseUrl, key, { auth });
+  }
+  return createClient(supabaseUrl, key, {
+    auth,
+    global: {
+      fetch: (input, init) => {
+        const headers = new Headers(init?.headers);
+        headers.set("apikey", key);
+        const authorization = headers.get("Authorization") ?? "";
+        const bearer = authorization.toLowerCase().startsWith("bearer ")
+          ? authorization.slice(7).trim()
+          : "";
+        if (bearer === key) {
+          headers.delete("Authorization");
+        }
+        return fetch(input, { ...init, headers });
+      },
+    },
+  });
+}
+
 function redirectAllowed(value: string, originHeader: string | null): boolean {
   try {
     const parsed = new URL(value);
@@ -67,8 +116,10 @@ Deno.serve(async (request) => {
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  const anonKey =
+    namedEnvKey("SUPABASE_PUBLISHABLE_KEYS", "default") ||
+    (Deno.env.get("SUPABASE_ANON_KEY") ?? "");
+  const serviceKey = adminKey();
   if (!supabaseUrl || !anonKey || !serviceKey) {
     return json(500, { error: "Davet gönderilemedi." });
   }
@@ -115,9 +166,7 @@ Deno.serve(async (request) => {
     return json(401, { error: "Bu işlem için yetkiniz yok." });
   }
 
-  const admin = createClient(supabaseUrl, serviceKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+  const admin = createAdminClient(supabaseUrl, serviceKey);
   const { data: profile, error: profileError } = await admin
     .from("profiles")
     .select("id, role, is_active")
