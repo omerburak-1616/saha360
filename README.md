@@ -48,9 +48,14 @@ Bağımlılıkları kurmak için `npm install`, geliştirme sunucusunu açmak i�
 
 Proje şu anda planlama ve dokümantasyon aşamasındadır. Belirlenen özellikler geliştirme sürecinde aşamalı olarak uygulanacaktır.
 
+## Kullanım kılavuzu
+
+Uygulamayı kullanacak kişiler için adım adım Türkçe anlatım: [docs/KULLANIM_KILAVUZU.md](docs/KULLANIM_KILAVUZU.md)
+
 ## Proje Dokümantasyonu
 
 - `README.md`: Projenin genel tanıtımı.
+- `docs/KULLANIM_KILAVUZU.md`: Giriş, roller, menüler ve günlük işlemler için kullanım kılavuzu.
 - `PROJE_MAKALESI.md`: Projenin amacı, problem tanımı, çözüm mimarisi, hedef kitlesi ve beklenen kazanımları.
 - `ROADMAP/ROADMAP.md`: Geliştirme fazlarının sırası.
 - `ROADMAP/TECH_STACK.md`: Doğrulanmış teknoloji sürümleri.
