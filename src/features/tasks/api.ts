@@ -1,7 +1,7 @@
 import { userError } from "../../lib/db-error.ts";
 import type { ParseResult } from "../../lib/input.ts";
 import { isIsoDate, isUuid } from "../../lib/input.ts";
-import { pageRange, takePage } from "../../lib/pagination.ts";
+import { CHOICE_SIZE, pageRange, takePage } from "../../lib/pagination.ts";
 import { supabase } from "../../lib/supabase.ts";
 import type { TaskStatus, UserRole } from "../../types/database.ts";
 
@@ -107,7 +107,7 @@ export async function listSiteAssignees(
   if (!isUuid(siteId)) {
     throw new Error("Kayıt bulunamadı.");
   }
-  const { from, to } = pageRange(0);
+  const { from, to } = pageRange(0, CHOICE_SIZE);
   const { data, error } = await supabase
     .from("site_members")
     .select("user_id")
@@ -117,7 +117,7 @@ export async function listSiteAssignees(
   if (error) {
     throw userError(error, "Üyeler alınamadı.");
   }
-  const pageResult = takePage(data ?? []);
+  const pageResult = takePage(data ?? [], CHOICE_SIZE);
   const ids = pageResult.rows.map((row) => row.user_id);
   if (ids.length === 0) {
     return { rows: [], hasMore: false };

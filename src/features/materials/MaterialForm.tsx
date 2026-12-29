@@ -5,7 +5,7 @@ import { Skeleton } from "../../components/ui/Skeleton.tsx";
 import { PageHeader } from "../../components/ui/PageHeader.tsx";
 import { Alert } from "../../components/ui/Alert.tsx";
 import { Button } from "../../components/ui/Button.tsx";
-import { Card } from "../../components/ui/Card.tsx";
+import { FormLayout } from "../../components/ui/FormLayout.tsx";
 import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
 import { EmptyState } from "../../components/ui/EmptyState.tsx";
 import { TextField } from "../../components/ui/TextField.tsx";
@@ -154,7 +154,7 @@ export function MaterialForm() {
   if (sites.length === 0) {
     return (
       <div className="flex flex-col gap-section">
-        <PageHeader title={editing ? "Malzemeyi düzenle" : "Yeni malzeme"} />
+        <PageHeader icon="package" back={listPath} title={editing ? "Malzemeyi düzenle" : "Yeni malzeme"} />
         <EmptyState
           title={profile.role === "admin" ? "Henüz şantiye yok." : "Bağlı şantiye yok."}
           description={
@@ -169,11 +169,18 @@ export function MaterialForm() {
 
   return (
     <div className="flex flex-col gap-section">
-      <PageHeader title={editing ? "Malzemeyi düzenle" : "Yeni malzeme"} />
+      <PageHeader icon="package" back={listPath} title={editing ? "Malzemeyi düzenle" : "Yeni malzeme"} />
       {formError ? (
         <Alert>{formError}</Alert>
       ) : null}
-      <Card>
+      <FormLayout
+        icon="package"
+        tips={[
+          "Her malzeme için şantiyede bir kart açılır.",
+          "Başlangıç miktarı yalnızca ilk kayıtta yazılır.",
+          "Sonraki artış ve azalışlar Stok ekranından girilir.",
+        ]}
+      >
         <form noValidate className="form-grid" onSubmit={onSubmit}>
           <ChoiceField
             id="material-site"
@@ -192,7 +199,7 @@ export function MaterialForm() {
             ))}
           </ChoiceField>
           {hasMoreSites ? (
-            <p className="text-helper text-muted">Listede ilk 20 şantiye vardır.</p>
+            <p className="text-helper text-muted">Listede ilk 100 şantiye vardır.</p>
           ) : null}
           <TextField
             id="material-name"
@@ -205,7 +212,9 @@ export function MaterialForm() {
           />
           {editing ? (
             <>
-              <p className="text-body">Miktar: {savedQuantity}</p>
+              <p className="rounded-control bg-subtle px-4 py-3 text-body">
+                Miktar: <span className="font-semibold tabular-nums">{savedQuantity}</span>
+              </p>
               <p className="text-helper text-muted">
                 Miktar stok hareketiyle değişir. Kart üzerinden yazılmaz.
               </p>
@@ -241,7 +250,7 @@ export function MaterialForm() {
               />
             </div>
           )}
-          <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row">
+          <div className="flex flex-col gap-3 border-t border-line pt-5 sm:flex-row">
             <Button type="submit" className="w-full sm:w-auto" disabled={pending}>
               {pending ? "Kaydediliyor" : "Kaydet"}
             </Button>
@@ -255,7 +264,7 @@ export function MaterialForm() {
             </Button>
           </div>
         </form>
-      </Card>
+      </FormLayout>
     </div>
   );
 }

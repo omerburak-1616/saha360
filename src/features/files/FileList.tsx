@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Skeleton } from "../../components/ui/Skeleton.tsx";
 import { PageHeader } from "../../components/ui/PageHeader.tsx";
-import { FilterBar } from "../../components/ui/FilterBar.tsx";
+import { FilterBar, ScopeNote } from "../../components/ui/FilterBar.tsx";
 import { Alert } from "../../components/ui/Alert.tsx";
 import { Button } from "../../components/ui/Button.tsx";
 import { RowConfirm } from "../../components/ui/RowConfirm.tsx";
@@ -9,6 +9,7 @@ import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
 import { DataTable } from "../../components/ui/DataTable.tsx";
 import type { DataTableColumn } from "../../components/ui/DataTable.tsx";
 import { EmptyState } from "../../components/ui/EmptyState.tsx";
+import { Icon } from "../../components/ui/Icon.tsx";
 import { ListPager } from "../../components/ui/ListPager.tsx";
 import { Toast } from "../../components/ui/Toast.tsx";
 import { formatTrDate } from "../../lib/format.ts";
@@ -108,13 +109,26 @@ export function FileList({ siteScope }: FileListProps) {
   }
 
   const columns: DataTableColumn<FileListRow>[] = [
+    {
+      key: "name",
+      header: "Belge",
+      wrap: true,
+      kind: "primary",
+      cell: (row) => (
+        <span className="flex items-center gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-control bg-accent-soft text-accent">
+            <Icon name={row.mime.startsWith("image/") ? "image" : "file"} />
+          </span>
+          <span className="min-w-0 font-semibold break-words">{row.fileName}</span>
+        </span>
+      ),
+    },
     { key: "site", header: "Şantiye", cell: (row) => row.siteName },
-    { key: "name", header: "Ad", wrap: true, cell: (row) => row.fileName },
     { key: "mime", header: "Tür", cell: (row) => MIME_LABEL[row.mime] ?? "—" },
     {
       key: "size",
       header: "Boyut",
-      cell: (row) => <span className="whitespace-nowrap">{formatFileSize(row.sizeBytes)}</span>,
+      cell: (row) => <span className="whitespace-nowrap tabular-nums">{formatFileSize(row.sizeBytes)}</span>,
     },
     {
       key: "date",
@@ -135,6 +149,7 @@ export function FileList({ siteScope }: FileListProps) {
     columns.push({
       key: "delete",
       header: "İşlem",
+      kind: "actions",
       cell: (row) => (
         <RowConfirm
           question={`“${row.fileName}” belgesi silinsin mi?`}
@@ -154,7 +169,7 @@ export function FileList({ siteScope }: FileListProps) {
 
   return (
     <div className="flex flex-col gap-section">
-      <PageHeader title="Belgeler" description="Şantiye fotoğrafları ve belgeleri." />
+      <PageHeader icon="file" title="Belgeler" description="Şantiye fotoğrafları ve belgeleri." />
       {notice ? <Toast tone="success" message={notice} onClose={() => setNotice(null)} /> : null}
       {scope.sitesError ? (
         <Alert>{scope.sitesError}</Alert>
@@ -162,11 +177,13 @@ export function FileList({ siteScope }: FileListProps) {
         <Skeleton />
       ) : siteScope === "member" && scope.sites.length === 0 ? (
         <EmptyState
+          icon="file"
           title="Bağlı şantiye yok."
           description="Belge adları, bağlı olduğunuz şantiyede burada görünür."
         />
       ) : scope.sites.length === 0 ? (
         <EmptyState
+          icon="file"
           title="Henüz şantiye yok."
           description="Belge yüklemek için önce şantiye ekleyin."
         />
@@ -189,12 +206,10 @@ export function FileList({ siteScope }: FileListProps) {
               </ChoiceField>
             </FilterBar>
           ) : scope.siteName ? (
-            <p className="text-body text-muted">
-              Şantiye: <span className="font-semibold text-ink">{scope.siteName}</span>
-            </p>
+            <ScopeNote name={scope.siteName} />
           ) : null}
           {scope.hasMoreSites ? (
-            <p className="text-helper text-muted">Listede ilk 20 şantiye vardır.</p>
+            <p className="text-helper text-muted">Listede ilk 100 şantiye vardır.</p>
           ) : null}
           {profile && uploadSiteId ? (
             <FileUpload
@@ -219,6 +234,7 @@ export function FileList({ siteScope }: FileListProps) {
             <Alert>{error}</Alert>
           ) : rows.length === 0 ? (
             <EmptyState
+              icon="file"
               title="Belge yok."
               description="JPEG, PNG, WebP veya PDF yükleyin. Listede ad ve boyut görünür."
             />

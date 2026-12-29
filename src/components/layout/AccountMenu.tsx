@@ -1,16 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useSession } from "../../features/auth/session-state.ts";
+import { Avatar } from "../ui/Avatar.tsx";
 import { Button } from "../ui/Button.tsx";
 import { Icon } from "../ui/Icon.tsx";
 import { ThemeSwitch } from "./ThemeSwitch.tsx";
-
-function initials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  const first = words[0]?.[0] ?? "";
-  const last = words.length > 1 ? (words[words.length - 1]?.[0] ?? "") : "";
-  return `${first}${last}`.toLocaleUpperCase("tr-TR");
-}
 
 export function AccountMenu({ roleLabel }: { roleLabel: string }) {
   const navigate = useNavigate();
@@ -66,11 +60,9 @@ export function AccountMenu({ roleLabel }: { roleLabel: string }) {
         aria-controls="hesap-menusu"
         aria-label={`Hesap menüsü: ${name}`}
         onClick={() => setOpen(!open)}
-        className="flex min-h-11 cursor-pointer items-center gap-3 rounded-card px-2 text-left transition-colors hover:bg-canvas"
+        className="flex min-h-11 cursor-pointer items-center gap-3 rounded-control px-1 text-left transition-colors hover:bg-canvas sm:px-2"
       >
-        <span className="flex size-9 items-center justify-center rounded-full bg-accent-soft text-helper font-semibold text-accent">
-          {initials(name)}
-        </span>
+        <Avatar name={name} />
         <span className="hidden max-w-48 sm:block">
           <span className="block truncate text-helper font-semibold">{name}</span>
           <span className="block text-helper text-muted">{roleLabel}</span>
@@ -85,9 +77,12 @@ export function AccountMenu({ roleLabel }: { roleLabel: string }) {
           id="hesap-menusu"
           className="pop-enter absolute top-full right-0 z-40 mt-2 flex w-72 max-w-[calc(100vw-32px)] flex-col gap-4 rounded-card border border-line bg-surface p-card shadow-raised"
         >
-          <div className="min-w-0">
-            <p className="font-semibold break-words">{name}</p>
-            <p className="text-helper text-muted">{roleLabel}</p>
+          <div className="flex items-center gap-3 border-b border-line pb-4">
+            <Avatar name={name} />
+            <div className="min-w-0">
+              <p className="font-semibold break-words">{name}</p>
+              <p className="text-helper text-muted">{roleLabel}</p>
+            </div>
           </div>
           <div className="flex flex-col gap-2">
             <p className="text-helper font-semibold">Tema</p>
@@ -95,7 +90,7 @@ export function AccountMenu({ roleLabel }: { roleLabel: string }) {
           </div>
           <Link
             to="/"
-            className="flex min-h-11 items-center gap-2 rounded-card px-2 text-body transition-colors hover:bg-canvas"
+            className="flex min-h-11 items-center gap-2 rounded-control px-2 text-body transition-colors hover:bg-canvas"
           >
             <Icon name="home" className="size-5 text-muted" />
             Ana sayfa

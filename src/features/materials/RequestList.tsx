@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Skeleton } from "../../components/ui/Skeleton.tsx";
 import { PageHeader } from "../../components/ui/PageHeader.tsx";
 import { RowConfirm } from "../../components/ui/RowConfirm.tsx";
-import { FilterBar } from "../../components/ui/FilterBar.tsx";
+import { FilterBar, ScopeNote } from "../../components/ui/FilterBar.tsx";
 import { Alert } from "../../components/ui/Alert.tsx";
 import { Badge } from "../../components/ui/Badge.tsx";
 import { Button } from "../../components/ui/Button.tsx";
@@ -12,6 +12,7 @@ import { DataTable } from "../../components/ui/DataTable.tsx";
 import type { DataTableColumn } from "../../components/ui/DataTable.tsx";
 import { EmptyState } from "../../components/ui/EmptyState.tsx";
 import { ListPager } from "../../components/ui/ListPager.tsx";
+import { StatusSummary } from "../../components/ui/StatusSummary.tsx";
 import { Toast } from "../../components/ui/Toast.tsx";
 import { formatTrDate } from "../../lib/format.ts";
 import { useSession } from "../auth/session-state.ts";
@@ -52,7 +53,7 @@ function RequestReview({
   onReject: (id: string) => void;
 }) {
   if (row.status !== "beklemede") {
-    return null;
+    return <span className="text-helper text-muted">Karar verildi</span>;
   }
   const summary = `“${row.name}” (${formatAmount(row.quantity, row.unit)})`;
   return (
@@ -162,14 +163,21 @@ export function RequestList({ siteScope, canReview, newPath }: RequestListProps)
     }
   }
 
-  const columns: readonly DataTableColumn<RequestListRow>[] = [
+  const columns: DataTableColumn<RequestListRow>[] = [
+    {
+      key: "name",
+      header: "Malzeme",
+      kind: "primary",
+      cell: (row) => <span className="font-semibold">{row.name}</span>,
+    },
     { key: "site", header: "Şantiye", cell: (row) => row.siteName },
-    { key: "name", header: "Ad", cell: (row) => row.name },
     {
       key: "amount",
       header: "Miktar",
       cell: (row) => (
-        <span className="whitespace-nowrap">{formatAmount(row.quantity, row.unit)}</span>
+        <span className="font-semibold whitespace-nowrap tabular-nums">
+          {formatAmount(row.quantity, row.unit)}
+        </span>
       ),
     },
     { key: "note", header: "Açıklama", wrap: true, cell: (row) => row.note || "—" },
@@ -178,24 +186,29 @@ export function RequestList({ siteScope, canReview, newPath }: RequestListProps)
       key: "status",
       header: "Durum",
       cell: (row) => (
-        <div className="flex min-w-40 flex-col gap-2">
-          <Badge tone={REQUEST_STATUS_TONE[row.status]}>{REQUEST_STATUS_LABEL[row.status]}</Badge>
-          {canReview ? (
-            <RequestReview
-              row={row}
-              pending={pendingId === row.id}
-              onApprove={(id) => {
-                void onApprove(id);
-              }}
-              onReject={(id) => {
-                void onReject(id);
-              }}
-            />
-          ) : null}
-        </div>
+        <Badge tone={REQUEST_STATUS_TONE[row.status]}>{REQUEST_STATUS_LABEL[row.status]}</Badge>
       ),
     },
   ];
+  if (canReview) {
+    columns.push({
+      key: "action",
+      header: "İşlem",
+      kind: "actions",
+      cell: (row) => (
+        <RequestReview
+          row={row}
+          pending={pendingId === row.id}
+          onApprove={(id) => {
+            void onApprove(id);
+          }}
+          onReject={(id) => {
+            void onReject(id);
+          }}
+        />
+      ),
+    });
+  }
 
   const showSiteFilter = siteScope === "admin" ? scope.sites.length > 0 : scope.sites.length > 1;
   const waiting = scope.sitesLoading || (siteScope === "member" && scope.siteId === undefined);
@@ -203,7 +216,7 @@ export function RequestList({ siteScope, canReview, newPath }: RequestListProps)
 
   return (
     <div className="flex flex-col gap-section">
-      <PageHeader title={title} description="Malzeme talepleri ve onay durumları.">
+      <PageHeader icon="inbox" title={title} description="Malzeme talepleri ve onay durumları.">
         {newPath ? (
           <Button icon="plus" className="w-full sm:w-auto" onClick={() => navigate(newPath)}>
             Yeni talep
@@ -229,6 +242,7 @@ export function RequestList({ siteScope, canReview, newPath }: RequestListProps)
         <Skeleton />
       ) : siteScope === "member" && scope.sites.length === 0 ? (
         <EmptyState
+          icon="package"
           title="Bağlı şantiye yok."
           description="Talep, bağlı olduğunuz şantiyede burada görünür."
         />
@@ -251,12 +265,10 @@ export function RequestList({ siteScope, canReview, newPath }: RequestListProps)
               </ChoiceField>
             </FilterBar>
           ) : scope.siteName ? (
-            <p className="text-body text-muted">
-              Şantiye: <span className="font-semibold text-ink">{scope.siteName}</span>
-            </p>
+            <ScopeNote name={scope.siteName} />
           ) : null}
           {scope.hasMoreSites ? (
-            <p className="text-helper text-muted">Listede ilk 20 şantiye vardır.</p>
+            <p className="text-helper text-muted">Listede ilk 100 şantiye vardır.</p>
           ) : null}
           {loading ? (
             <Skeleton />
@@ -264,6 +276,7 @@ export function RequestList({ siteScope, canReview, newPath }: RequestListProps)
             <Alert>{error}</Alert>
           ) : rows.length === 0 ? (
             <EmptyState
+              icon="package"
               title={scope.siteId ? "Bu şantiyede talep yok." : "Henüz talep yok."}
               description={
                 newPath ? "Yeni talep oluşturun." : "Çalışan talep açınca burada görünür."
@@ -278,6 +291,14 @@ export function RequestList({ siteScope, canReview, newPath }: RequestListProps)
             />
           ) : (
             <>
+              <StatusSummary
+                title="Talep dağılımı"
+                segments={(["beklemede", "onaylandi", "reddedildi"] as const).map((key) => ({
+                  label: REQUEST_STATUS_LABEL[key],
+                  tone: REQUEST_STATUS_TONE[key],
+                  count: rows.filter((row) => row.status === key).length,
+                }))}
+              />
               <DataTable
                 caption="Malzeme talepleri"
                 columns={columns}

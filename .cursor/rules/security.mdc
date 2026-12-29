@@ -11,7 +11,7 @@ Arayüzde düğme veya menü gizlemek yetkilendirme değildir. Her tablo için P
 
 - Giriş Supabase Auth e-posta ve parola iledir.
 - Oturum çerezi Supabase istemcisinin kalıcı oturumundadır. Belirteç `localStorage`’a elle yazılmaz.
-- Hesabı Admin oluşturur. Herkese açık kayıt kapalıdır.
+- Hesabı Admin oluşturur veya davet eder. Şef yalnızca kendi şantiyesine çalışan davet eder. Herkese açık kayıt kapalıdır.
 - Parola sıfırlama Supabase akışındadır. Parola düz metin olarak saklanmaz.
 
 ## Roller ve şantiye
@@ -39,6 +39,6 @@ Arayüzde düğme veya menü gizlemek yetkilendirme değildir. Her tablo için P
 
 - Kova özeldir. Herkese açık kova kullanılmaz.
 - İndirme, imzalı ve süresi sınırlı adresle olur.
-- Kabul: JPEG, PNG, WebP, PDF. Üst sınır 5 MB.
+- Kabul: JPEG, PNG, WebP, PDF. Üst sınır 20 MB.
 - Dosya yolu `site_id` ile başlar. Üye olunmayan şantiyenin dosyası için Storage politikası reddeder.
 - Dosya adı depoda yeniden üretilir. Kullanıcının verdiği ad yalnızca görünen addır.

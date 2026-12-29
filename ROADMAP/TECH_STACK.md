@@ -43,7 +43,7 @@ Bu küme birlikte kullanılabilir:
 
 ## Bilinçli olarak eklenmeyenler
 
-Redux, ayrı bir CSS çerçevesi, açık kayıt formu için ek kimlik sağlayıcı, gerçek zamanlı abonelik, Edge Function ve muhasebe entegrasyonu bu sürümde yoktur. Kapsam `ROADMAP.md` sınırlar bölümündedir.
+Redux, ayrı bir CSS çerçevesi, açık kayıt formu için ek kimlik sağlayıcı, gerçek zamanlı abonelik ve muhasebe entegrasyonu bu sürümde yoktur. Tek Edge Function `invite-user` davet içindir; hizmet rolü anahtarı istemcide yoktur.
 
 ## Kurulumda sapma olursa
 

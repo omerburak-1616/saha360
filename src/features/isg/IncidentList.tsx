@@ -119,14 +119,14 @@ export function IncidentList({ siteScope }: IncidentListProps) {
   }
 
   const columns: readonly DataTableColumn<IncidentListRow>[] = [
-    { key: "site", header: "Şantiye", cell: (row) => row.siteName },
     { key: "kind", header: "Tür", cell: (row) => (
         <Badge tone={row.kind === "kaza" ? "danger" : "warning"}>{INCIDENT_KIND_LABEL[row.kind]}</Badge>
       ) },
     {
       key: "title",
-      header: "Başlık",
+      header: "Olay",
       wrap: true,
+      kind: "primary",
       cell: (row) => (
         <div className="flex flex-col gap-1">
           <span className="font-semibold">{row.title}</span>
@@ -135,15 +135,16 @@ export function IncidentList({ siteScope }: IncidentListProps) {
       ),
     },
     { key: "date", header: "Olay tarihi", cell: (row) => formatTrDate(row.happenedOn) },
+    { key: "site", header: "Şantiye", cell: (row) => row.siteName },
     {
       key: "status",
       header: "Durum",
       cell: (row) =>
         manage ? (
-          <div className="flex flex-col gap-2 sm:min-w-40">
-            <Badge tone={STATUS_TONE[row.status]}>{WATCH_STATUS_LABEL[row.status]}</Badge>
-            <ChoiceField
-            hideLabel id={`olay-durum-${row.id}`}
+          <ChoiceField
+            hideLabel
+            tone={STATUS_TONE[row.status]}
+            id={`olay-durum-${row.id}`}
             label="Olay durumu"
             value={row.status}
             disabled={pendingId !== null}
@@ -159,7 +160,6 @@ export function IncidentList({ siteScope }: IncidentListProps) {
               </option>
             ))}
           </ChoiceField>
-          </div>
         ) : (
           <Badge tone={STATUS_TONE[row.status]}>{WATCH_STATUS_LABEL[row.status]}</Badge>
         ),
@@ -171,6 +171,12 @@ export function IncidentList({ siteScope }: IncidentListProps) {
   return (
     <IsgListShell
       title="Kaza ve ramak kala"
+      description="Yaşanan kazalar ve kıl payı atlatılan olaylar."
+      segments={STATUS_OPTIONS.map((option) => ({
+        label: option.label,
+        tone: STATUS_TONE[option.value],
+        count: rows.filter((row) => row.status === option.value).length,
+      }))}
       role={profile?.role ?? "calisan"}
       siteScope={siteScope}
       scope={scope}

@@ -4,6 +4,8 @@ import { Link } from "react-router-dom";
 import { Alert } from "../../components/ui/Alert.tsx";
 import { Badge } from "../../components/ui/Badge.tsx";
 import { Card } from "../../components/ui/Card.tsx";
+import { Icon } from "../../components/ui/Icon.tsx";
+import type { IconName } from "../../components/ui/Icon.tsx";
 import { Skeleton } from "../../components/ui/Skeleton.tsx";
 import { formatTrDate } from "../../lib/format.ts";
 import {
@@ -61,9 +63,10 @@ export function RecentActivity() {
     <div className="grid gap-section lg:grid-cols-2">
       <RecentCard
         title="Son malzeme talepleri"
+        icon="inbox"
         to="/admin/talepler"
         empty={activity.requests.length === 0}
-        emptyText="Henüz malzeme talebi yok."
+        emptyText="Henüz malzeme talebi yok. Çalışan talep açınca burada görünür."
       >
         {activity.requests.map((row) => (
           <RecentRow
@@ -78,9 +81,10 @@ export function RecentActivity() {
       </RecentCard>
       <RecentCard
         title="Son stok hareketleri"
+        icon="layers"
         to="/admin/stok"
         empty={activity.movements.length === 0}
-        emptyText="Henüz stok hareketi yok."
+        emptyText="Henüz stok hareketi yok. Giriş ve çıkışlar burada görünür."
       >
         {activity.movements.map((row) => (
           <RecentRow
@@ -99,30 +103,38 @@ export function RecentActivity() {
 
 function RecentCard({
   title,
+  icon,
   to,
   empty,
   emptyText,
   children,
 }: {
   title: string;
+  icon: IconName;
   to: string;
   empty: boolean;
   emptyText: string;
   children: ReactNode;
 }) {
   return (
-    <Card title={title}>
+    <Card
+      title={title}
+      icon={icon}
+      action={
+        <Link
+          to={to}
+          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-control text-helper font-semibold text-accent hover:underline"
+        >
+          Tümünü gör
+          <Icon name="arrowRight" className="size-4" />
+        </Link>
+      }
+    >
       {empty ? (
-        <p className="text-body text-muted">{emptyText}</p>
+        <p className="rounded-control bg-subtle p-card text-body text-muted">{emptyText}</p>
       ) : (
         <ul className="divide-y divide-line">{children}</ul>
       )}
-      <Link
-        to={to}
-        className="mt-2 inline-flex min-h-11 items-center text-helper font-semibold text-accent hover:underline"
-      >
-        Tümünü gör
-      </Link>
     </Card>
   );
 }
@@ -139,14 +151,14 @@ function RecentRow({
   children: ReactNode;
 }) {
   return (
-    <li className="flex items-center justify-between gap-4 py-3">
+    <li className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
       <div className="min-w-0">
         <p className="font-semibold break-words">{title}</p>
         <p className="text-helper text-muted">{detail}</p>
       </div>
-      <div className="flex shrink-0 flex-col items-end gap-1">
-        <span className="font-semibold tabular-nums">{amount}</span>
+      <div className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row-reverse sm:items-center sm:gap-4">
         {children}
+        <span className="font-semibold tabular-nums">{amount}</span>
       </div>
     </li>
   );

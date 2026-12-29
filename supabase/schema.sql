@@ -92,6 +92,8 @@ create table public.materials (
 );
 
 create index materials_site_id_idx on public.materials (site_id);
+create unique index materials_site_name_unit_key
+  on public.materials (site_id, lower(btrim(name)), lower(btrim(unit)));
 
 create table public.material_requests (
   id uuid primary key default gen_random_uuid(),
@@ -169,7 +171,7 @@ create table public.documents (
   constraint documents_mime_known check (
     mime in ('image/jpeg', 'image/png', 'image/webp', 'application/pdf')
   ),
-  constraint documents_size_limit check (size_bytes between 1 and 5242880)
+  constraint documents_size_limit check (size_bytes between 1 and 20971520)
 );
 
 create index documents_site_id_idx on public.documents (site_id);
@@ -191,7 +193,7 @@ values (
   'site-files',
   'site-files',
   false,
-  5242880,
+  20971520,
   array['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
 )
 on conflict (id) do update

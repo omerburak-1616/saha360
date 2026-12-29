@@ -5,7 +5,7 @@ import { Skeleton } from "../../components/ui/Skeleton.tsx";
 import { PageHeader } from "../../components/ui/PageHeader.tsx";
 import { Alert } from "../../components/ui/Alert.tsx";
 import { Button } from "../../components/ui/Button.tsx";
-import { Card } from "../../components/ui/Card.tsx";
+import { FormLayout } from "../../components/ui/FormLayout.tsx";
 import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
 import { EmptyState } from "../../components/ui/EmptyState.tsx";
 import { TextArea } from "../../components/ui/TextArea.tsx";
@@ -112,7 +112,7 @@ export function IncidentForm() {
   if (sites.length === 0) {
     return (
       <div className="flex flex-col gap-section">
-        <PageHeader title="Yeni kaza veya ramak kala" />
+        <PageHeader icon="file" back={listPath} title="Yeni kaza veya ramak kala" />
         <EmptyState
           title={profile.role === "admin" ? "Henüz şantiye yok." : "Bağlı şantiye yok."}
           description={
@@ -127,13 +127,20 @@ export function IncidentForm() {
 
   return (
     <div className="flex flex-col gap-section">
-      <PageHeader title="Yeni kaza veya ramak kala" />
+      <PageHeader icon="file" back={listPath} title="Yeni kaza veya ramak kala" />
       <IsgSectionNav role={profile.role} />
       <IsgDisclaimer />
       {formError ? (
         <Alert>{formError}</Alert>
       ) : null}
-      <Card>
+      <FormLayout
+        icon="file"
+        tips={[
+          "Ramak kala, zarar doğmadan atlatılan olaydır.",
+          "Olay tarihi bugünden ileri olamaz.",
+          "Ne olduğunu, yorum katmadan sırasıyla yazın.",
+        ]}
+      >
         <form noValidate className="form-grid" onSubmit={onSubmit}>
           <ChoiceField
             id="incident-site"
@@ -151,7 +158,7 @@ export function IncidentForm() {
             ))}
           </ChoiceField>
           {hasMoreSites ? (
-            <p className="text-helper text-muted">Listede ilk 20 şantiye vardır.</p>
+            <p className="text-helper text-muted">Listede ilk 100 şantiye vardır.</p>
           ) : null}
           <ChoiceField
             id="incident-kind"
@@ -193,7 +200,7 @@ export function IncidentForm() {
             error={fieldErrors["incident-date"]}
             onChange={(event) => setHappenedOn(event.target.value)}
           />
-          <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row">
+          <div className="flex flex-col gap-3 border-t border-line pt-5 sm:flex-row">
             <Button type="submit" className="w-full sm:w-auto" disabled={pending}>
               {pending ? "Kaydediliyor" : "Kaydet"}
             </Button>
@@ -207,7 +214,7 @@ export function IncidentForm() {
             </Button>
           </div>
         </form>
-      </Card>
+      </FormLayout>
     </div>
   );
 }

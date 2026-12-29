@@ -1,7 +1,7 @@
 import { userError } from "../../lib/db-error.ts";
 import type { ParseResult } from "../../lib/input.ts";
 import { isUuid } from "../../lib/input.ts";
-import { pageRange, takePage } from "../../lib/pagination.ts";
+import { CHOICE_SIZE, pageRange, takePage } from "../../lib/pagination.ts";
 import { supabase } from "../../lib/supabase.ts";
 import type { MaterialRequestStatus, StockDirection, UserRole } from "../../types/database.ts";
 
@@ -341,7 +341,7 @@ export async function listMaterialChoices(
   if (!isUuid(siteId)) {
     throw new Error("Kayıt bulunamadı.");
   }
-  const { from, to } = pageRange(0);
+  const { from, to } = pageRange(0, CHOICE_SIZE);
   const { data, error } = await supabase
     .from("materials")
     .select("id, name, unit, quantity")
@@ -351,7 +351,7 @@ export async function listMaterialChoices(
   if (error) {
     throw userError(error, "Malzemeler alınamadı.");
   }
-  const pageResult = takePage(data ?? []);
+  const pageResult = takePage(data ?? [], CHOICE_SIZE);
   return {
     hasMore: pageResult.hasMore,
     rows: pageResult.rows.map((row) => ({
@@ -435,7 +435,7 @@ export async function createMaterial(input: MaterialInput): Promise<void> {
     p_initial_quantity: input.quantity,
   });
   if (error) {
-    throw userError(error, "Malzeme kaydedilemedi.");
+    throw userError(error, "Malzeme kaydedilemedi.", "Bu şantiyede aynı ad ve birim zaten var.");
   }
 }
 
@@ -453,7 +453,7 @@ export async function updateMaterial(
     .select("id")
     .maybeSingle();
   if (error) {
-    throw userError(error, "Malzeme kaydedilemedi.");
+    throw userError(error, "Malzeme kaydedilemedi.", "Bu şantiyede aynı ad ve birim zaten var.");
   }
   if (!data) {
     throw new Error("Kayıt bulunamadı.");
@@ -486,6 +486,17 @@ export async function deleteMaterial(id: string): Promise<void> {
   if (!data) {
     throw new Error("Kayıt bulunamadı.");
   }
+}
+
+export async function countPendingRequests(): Promise<number> {
+  const { count, error } = await supabase
+    .from("material_requests")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "beklemede");
+  if (error) {
+    throw userError(error, "Özet alınamadı.");
+  }
+  return count ?? 0;
 }
 
 export async function listRequests(input: {

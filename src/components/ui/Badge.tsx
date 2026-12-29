@@ -21,7 +21,7 @@ const toneClass: Record<BadgeTone, string> = {
 export function Badge({ tone = "neutral", icon, children }: BadgeProps) {
   return (
     <span
-      className={`inline-flex w-fit items-center gap-2 rounded-full px-3 py-1 text-helper font-semibold whitespace-nowrap ${toneClass[tone]}`}
+      className={`inline-flex w-fit items-center gap-2 rounded-full px-3 py-1 text-helper font-semibold whitespace-nowrap ring-1 ring-current/20 ring-inset ${toneClass[tone]}`}
     >
       {icon ? (
         <Icon name={icon} className="size-4" />

@@ -5,7 +5,7 @@ import { Skeleton } from "../../components/ui/Skeleton.tsx";
 import { PageHeader } from "../../components/ui/PageHeader.tsx";
 import { Alert } from "../../components/ui/Alert.tsx";
 import { Button } from "../../components/ui/Button.tsx";
-import { Card } from "../../components/ui/Card.tsx";
+import { FormLayout } from "../../components/ui/FormLayout.tsx";
 import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
 import { EmptyState } from "../../components/ui/EmptyState.tsx";
 import { TextField } from "../../components/ui/TextField.tsx";
@@ -188,7 +188,7 @@ export function ActionForm() {
   if (sites.length === 0) {
     return (
       <div className="flex flex-col gap-section">
-        <PageHeader title="Yeni düzeltici iş" />
+        <PageHeader icon="check" back={listPath} title="Yeni düzeltici iş" />
         <EmptyState
           title={profile.role === "admin" ? "Henüz şantiye yok." : "Bağlı şantiye yok."}
           description={
@@ -203,13 +203,20 @@ export function ActionForm() {
 
   return (
     <div className="flex flex-col gap-section">
-      <PageHeader title="Yeni düzeltici iş" />
+      <PageHeader icon="check" back={listPath} title="Yeni düzeltici iş" />
       <IsgSectionNav role={profile.role} />
       <IsgDisclaimer />
       {formError ? (
         <Alert>{formError}</Alert>
       ) : null}
-      <Card>
+      <FormLayout
+        icon="check"
+        tips={[
+          "Her iş bir tehlike veya olay kaydına bağlanır.",
+          "Kayıt ve kişi listesi seçilen şantiyeye göre dolar.",
+          "Atanan kişi işin durumunu kendisi güncelleyebilir.",
+        ]}
+      >
         <form noValidate className="form-grid" onSubmit={onSubmit}>
           <ChoiceField
             id="action-site"
@@ -231,7 +238,7 @@ export function ActionForm() {
             ))}
           </ChoiceField>
           {hasMoreSites ? (
-            <p className="text-helper text-muted">Listede ilk 20 şantiye vardır.</p>
+            <p className="text-helper text-muted">Listede ilk 100 şantiye vardır.</p>
           ) : null}
           <ChoiceField
             id="action-source"
@@ -269,7 +276,7 @@ export function ActionForm() {
             </p>
           ) : null}
           {hasMoreRecords ? (
-            <p className="text-helper text-muted">Listede bu şantiyenin ilk 20 kaydı vardır.</p>
+            <p className="text-helper text-muted">Listede bu şantiyenin ilk 100 kaydı vardır.</p>
           ) : null}
           <TextField
             id="action-title"
@@ -301,7 +308,7 @@ export function ActionForm() {
             </p>
           ) : null}
           {hasMoreAssignees ? (
-            <p className="text-helper text-muted">Listede bu şantiyenin ilk 20 üyesi vardır.</p>
+            <p className="text-helper text-muted">Listede bu şantiyenin ilk 100 üyesi vardır.</p>
           ) : null}
           <TextField
             id="action-due"
@@ -311,7 +318,7 @@ export function ActionForm() {
             error={fieldErrors["action-due"]}
             onChange={(event) => setDueDate(event.target.value)}
           />
-          <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row">
+          <div className="flex flex-col gap-3 border-t border-line pt-5 sm:flex-row">
             <Button type="submit" className="w-full sm:w-auto" disabled={pending}>
               {pending ? "Kaydediliyor" : "Kaydet"}
             </Button>
@@ -325,7 +332,7 @@ export function ActionForm() {
             </Button>
           </div>
         </form>
-      </Card>
+      </FormLayout>
     </div>
   );
 }

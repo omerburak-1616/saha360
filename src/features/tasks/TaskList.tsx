@@ -1,19 +1,21 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { WelcomeHero } from "../../components/layout/WelcomeHero.tsx";
 import { Skeleton } from "../../components/ui/Skeleton.tsx";
 import { PageHeader } from "../../components/ui/PageHeader.tsx";
-import { FilterBar } from "../../components/ui/FilterBar.tsx";
+import { FilterBar, ScopeNote } from "../../components/ui/FilterBar.tsx";
 import { Alert } from "../../components/ui/Alert.tsx";
-import { Badge } from "../../components/ui/Badge.tsx";
+import { Person } from "../../components/ui/Avatar.tsx";
 import { Button } from "../../components/ui/Button.tsx";
 import { RowConfirm } from "../../components/ui/RowConfirm.tsx";
 import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
 import { DataTable } from "../../components/ui/DataTable.tsx";
 import type { DataTableColumn } from "../../components/ui/DataTable.tsx";
+import { DueDate } from "../../components/ui/DueDate.tsx";
 import { EmptyState } from "../../components/ui/EmptyState.tsx";
 import { ListPager } from "../../components/ui/ListPager.tsx";
+import { StatusSummary } from "../../components/ui/StatusSummary.tsx";
 import { Toast } from "../../components/ui/Toast.tsx";
-import { formatTrDate } from "../../lib/format.ts";
 import { isUuid } from "../../lib/input.ts";
 import type { TaskStatus } from "../../types/database.ts";
 import { useSession } from "../auth/session-state.ts";
@@ -207,24 +209,35 @@ export function TaskList({ mode, siteScope, newPath, editBase }: TaskListProps) 
   }
 
   const columns: DataTableColumn<TaskListRow>[] = [
-    { key: "site", header: "Şantiye", cell: (row) => row.siteName },
-    { key: "title", header: "Başlık", cell: (row) => <span className="font-semibold">{row.title}</span> },
     {
-      key: "description",
-      header: "Açıklama",
+      key: "title",
+      header: "Görev",
       wrap: true,
-      cell: (row) => row.description || "—",
+      kind: "primary",
+      cell: (row) => (
+        <>
+          <span className="block font-semibold">{row.title}</span>
+          {row.description ? (
+            <span className="mt-0.5 block text-helper text-muted">{row.description}</span>
+          ) : null}
+        </>
+      ),
     },
-    { key: "assignee", header: "Atanan", cell: (row) => row.assigneeName },
-    { key: "due", header: "Son tarih", cell: (row) => formatTrDate(row.dueDate) },
+    { key: "site", header: "Şantiye", cell: (row) => row.siteName },
+    { key: "assignee", header: "Atanan", cell: (row) => <Person name={row.assigneeName} /> },
+    {
+      key: "due",
+      header: "Son tarih",
+      cell: (row) => <DueDate value={row.dueDate} done={row.status === "tamamlandi"} />,
+    },
     {
       key: "status",
       header: "Durum",
       cell: (row) => (
-        <div className="flex min-w-40 flex-col gap-2">
-          <Badge tone={STATUS_TONE[row.status]}>{TASK_STATUS_LABEL[row.status]}</Badge>
-          <ChoiceField
-            hideLabel id={`task-status-${row.id}`}
+        <ChoiceField
+          hideLabel
+          tone={STATUS_TONE[row.status]}
+          id={`task-status-${row.id}`}
             label="Yeni durum"
             value={row.status}
             disabled={savingId === row.id}
@@ -236,7 +249,6 @@ export function TaskList({ mode, siteScope, newPath, editBase }: TaskListProps) 
             <option value="devam">Devam ediyor</option>
             <option value="tamamlandi">Tamamlandı</option>
           </ChoiceField>
-        </div>
       ),
     },
   ];
@@ -244,6 +256,7 @@ export function TaskList({ mode, siteScope, newPath, editBase }: TaskListProps) 
     columns.push({
       key: "action",
       header: "İşlem",
+      kind: "actions",
       cell: (row) => (
         <div className="flex flex-wrap gap-2 sm:flex-nowrap">
           <Button size="sm" icon="pencil" variant="secondary" onClick={() => navigate(`${editBase}/${row.id}`)}>
@@ -264,7 +277,6 @@ export function TaskList({ mode, siteScope, newPath, editBase }: TaskListProps) 
 
   const showSiteFilter = siteScope === "admin" ? scope.sites.length > 0 : scope.sites.length > 1;
   const waiting = scope.sitesLoading || (siteScope === "member" && scope.siteId === undefined);
-  const title = mode === "own" ? "Görevlerim" : "Görevler";
   const people = assigneeLoad?.siteId === scope.siteId ? assigneeLoad : null;
   const assignees = people?.rows ?? [];
   const hasMoreAssignees = people?.hasMore ?? false;
@@ -274,13 +286,26 @@ export function TaskList({ mode, siteScope, newPath, editBase }: TaskListProps) 
 
   return (
     <div className="flex flex-col gap-section">
-      <PageHeader title={title} description="Görevler, sorumlular ve son tarihler.">
-        {mode === "manage" ? (
+      {mode === "own" ? (
+        <WelcomeHero description="Size atanan görevler aşağıda. İş ilerledikçe durumunu buradan güncelleyin.">
+          <Button variant="brand" icon="package" onClick={() => navigate("/calisan/talepler/yeni")}>
+            Malzeme iste
+          </Button>
+          <Button
+            variant="brandOutline"
+            icon="alert"
+            onClick={() => navigate("/calisan/isg/tehlike/yeni")}
+          >
+            Tehlike bildir
+          </Button>
+        </WelcomeHero>
+      ) : (
+        <PageHeader icon="tasks" title="Görevler" description="Görevler, sorumlular ve son tarihler.">
           <Button icon="plus" className="w-full sm:w-auto" onClick={() => navigate(newPath)}>
             Yeni görev
           </Button>
-        ) : null}
-      </PageHeader>
+        </PageHeader>
+      )}
       {notice ? (
         <Toast
           tone="success"
@@ -300,6 +325,7 @@ export function TaskList({ mode, siteScope, newPath, editBase }: TaskListProps) 
         <Skeleton />
       ) : siteScope === "member" && scope.sites.length === 0 ? (
         <EmptyState
+          icon="tasks"
           title="Bağlı şantiye yok."
           description="Görev, bağlı olduğunuz şantiyede burada görünür."
         />
@@ -331,9 +357,7 @@ export function TaskList({ mode, siteScope, newPath, editBase }: TaskListProps) 
                 ))}
               </ChoiceField>
             ) : scope.siteName ? (
-              <p className="text-body text-muted">
-              Şantiye: <span className="font-semibold text-ink">{scope.siteName}</span>
-            </p>
+              <ScopeNote name={scope.siteName} />
             ) : null}
             <ChoiceField
               id="gorev-durum"
@@ -364,11 +388,11 @@ export function TaskList({ mode, siteScope, newPath, editBase }: TaskListProps) 
               </ChoiceField>
             ) : null}
             {showPeople && hasMoreAssignees ? (
-              <p className="text-helper text-muted">Kişi listesinde ilk 20 üye vardır.</p>
+              <p className="text-helper text-muted">Kişi listesinde ilk 100 üye vardır.</p>
             ) : null}
           </FilterBar>
           {scope.hasMoreSites ? (
-            <p className="text-helper text-muted">Listede ilk 20 şantiye vardır.</p>
+            <p className="text-helper text-muted">Listede ilk 100 şantiye vardır.</p>
           ) : null}
           {loading ? (
             <Skeleton />
@@ -376,6 +400,7 @@ export function TaskList({ mode, siteScope, newPath, editBase }: TaskListProps) 
             <Alert>{error}</Alert>
           ) : rows.length === 0 ? (
             <EmptyState
+              icon="tasks"
               title={
                 status || (mode === "manage" && assigneeId)
                   ? "Bu süzgeçte görev yok."
@@ -396,8 +421,16 @@ export function TaskList({ mode, siteScope, newPath, editBase }: TaskListProps) 
             />
           ) : (
             <>
+              <StatusSummary
+                title="Görev dağılımı"
+                segments={(["bekliyor", "devam", "tamamlandi"] as const).map((key) => ({
+                  label: TASK_STATUS_LABEL[key],
+                  tone: STATUS_TONE[key],
+                  count: rows.filter((row) => row.status === key).length,
+                }))}
+              />
               <DataTable
-                caption="Görev listesi"
+                caption={mode === "own" ? "Görevlerim" : "Görev listesi"}
                 columns={columns}
                 rows={rows}
                 getRowKey={(row) => row.id}

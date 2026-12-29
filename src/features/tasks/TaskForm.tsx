@@ -5,7 +5,7 @@ import { Skeleton } from "../../components/ui/Skeleton.tsx";
 import { PageHeader } from "../../components/ui/PageHeader.tsx";
 import { Alert } from "../../components/ui/Alert.tsx";
 import { Button } from "../../components/ui/Button.tsx";
-import { Card } from "../../components/ui/Card.tsx";
+import { FormLayout } from "../../components/ui/FormLayout.tsx";
 import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
 import { EmptyState } from "../../components/ui/EmptyState.tsx";
 import { TextArea } from "../../components/ui/TextArea.tsx";
@@ -196,7 +196,7 @@ export function TaskForm() {
   if (sites.length === 0) {
     return (
       <div className="flex flex-col gap-section">
-        <PageHeader title={editing ? "Görevi düzenle" : "Yeni görev"} />
+        <PageHeader icon="tasks" back={listPath} title={editing ? "Görevi düzenle" : "Yeni görev"} />
         <EmptyState
           title={profile.role === "admin" ? "Henüz şantiye yok." : "Bağlı şantiye yok."}
           description={
@@ -211,11 +211,18 @@ export function TaskForm() {
 
   return (
     <div className="flex flex-col gap-section">
-      <PageHeader title={editing ? "Görevi düzenle" : "Yeni görev"} />
+      <PageHeader icon="tasks" back={listPath} title={editing ? "Görevi düzenle" : "Yeni görev"} />
       {formError ? (
         <Alert>{formError}</Alert>
       ) : null}
-      <Card>
+      <FormLayout
+        icon="tasks"
+        tips={[
+          "Kişi listesi, seçilen şantiyenin üyelerinden oluşur.",
+          "Görev, atanan çalışanın Görevlerim ekranında görünür.",
+          "Kaydedilen görevin şantiyesi değişmez.",
+        ]}
+      >
         <form noValidate className="form-grid" onSubmit={onSubmit}>
           <ChoiceField
             id="task-site"
@@ -237,7 +244,7 @@ export function TaskForm() {
             ))}
           </ChoiceField>
           {hasMoreSites ? (
-            <p className="text-helper text-muted">Listede ilk 20 şantiye vardır.</p>
+            <p className="text-helper text-muted">Listede ilk 100 şantiye vardır.</p>
           ) : null}
           <TextField
             id="task-title"
@@ -288,9 +295,9 @@ export function TaskForm() {
             <p className="text-helper text-muted">Bu şantiyede atanacak üye yok.</p>
           ) : null}
           {hasMoreAssignees ? (
-            <p className="text-helper text-muted">Listede ilk 20 üye vardır.</p>
+            <p className="text-helper text-muted">Listede ilk 100 üye vardır.</p>
           ) : null}
-          <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row">
+          <div className="flex flex-col gap-3 border-t border-line pt-5 sm:flex-row">
             <Button type="submit" className="w-full sm:w-auto" disabled={pending}>
               {pending ? "Kaydediliyor" : "Kaydet"}
             </Button>
@@ -304,7 +311,7 @@ export function TaskForm() {
             </Button>
           </div>
         </form>
-      </Card>
+      </FormLayout>
     </div>
   );
 }

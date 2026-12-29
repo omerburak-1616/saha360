@@ -12,14 +12,14 @@ const OPTIONS: readonly { value: ThemeChoice; label: string; icon: IconName }[] 
 export function ThemeSwitch() {
   const { choice } = useTheme();
   return (
-    <div role="group" aria-label="Tema" className="grid grid-cols-3 gap-1 rounded-card bg-canvas p-1">
+    <div role="group" aria-label="Tema" className="grid grid-cols-3 gap-1 rounded-control bg-canvas p-1">
       {OPTIONS.map((option) => (
         <button
           key={option.value}
           type="button"
           aria-pressed={choice === option.value}
           onClick={() => setThemeChoice(option.value)}
-          className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-card px-2 text-helper transition-colors duration-150 ${
+          className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-2 text-helper transition-colors duration-150 ${
             choice === option.value
               ? "bg-surface font-semibold text-accent shadow-card"
               : "text-muted hover:text-ink"

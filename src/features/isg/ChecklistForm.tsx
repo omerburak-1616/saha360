@@ -5,7 +5,7 @@ import { Skeleton } from "../../components/ui/Skeleton.tsx";
 import { PageHeader } from "../../components/ui/PageHeader.tsx";
 import { Alert } from "../../components/ui/Alert.tsx";
 import { Button } from "../../components/ui/Button.tsx";
-import { Card } from "../../components/ui/Card.tsx";
+import { FormLayout } from "../../components/ui/FormLayout.tsx";
 import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
 import { EmptyState } from "../../components/ui/EmptyState.tsx";
 import { TextField } from "../../components/ui/TextField.tsx";
@@ -146,7 +146,7 @@ export function ChecklistForm() {
   if (sites.length === 0) {
     return (
       <div className="flex flex-col gap-section">
-        <PageHeader title={editing ? "Kontrol listesini düzenle" : "Yeni kontrol listesi"} />
+        <PageHeader icon="clipboard" back={listPath} title={editing ? "Kontrol listesini düzenle" : "Yeni kontrol listesi"} />
         <EmptyState
           title={profile.role === "admin" ? "Henüz şantiye yok." : "Bağlı şantiye yok."}
           description={
@@ -161,13 +161,20 @@ export function ChecklistForm() {
 
   return (
     <div className="flex flex-col gap-section">
-      <PageHeader title={editing ? "Kontrol listesini düzenle" : "Yeni kontrol listesi"} />
+      <PageHeader icon="clipboard" back={listPath} title={editing ? "Kontrol listesini düzenle" : "Yeni kontrol listesi"} />
       <IsgSectionNav role={profile.role} />
       <IsgDisclaimer />
       {formError ? (
         <Alert>{formError}</Alert>
       ) : null}
-      <Card>
+      <FormLayout
+        icon="clipboard"
+        tips={[
+          "Her madde tek bir kontrolü anlatsın.",
+          "Bir listede en fazla 30 madde olur.",
+          "Kaydedilen listeye yeni madde eklenmez, metni düzeltilir.",
+        ]}
+      >
         <form noValidate className="form-grid" onSubmit={onSubmit}>
           <ChoiceField
             id="checklist-site"
@@ -186,7 +193,7 @@ export function ChecklistForm() {
             ))}
           </ChoiceField>
           {hasMoreSites ? (
-            <p className="text-helper text-muted">Listede ilk 20 şantiye vardır.</p>
+            <p className="text-helper text-muted">Listede ilk 100 şantiye vardır.</p>
           ) : null}
           <TextField
             id="checklist-title"
@@ -214,8 +221,10 @@ export function ChecklistForm() {
               />
               {!editing && items.length > 1 ? (
                 <Button
-                  variant="secondary"
-                  className="w-full sm:w-auto"
+                  variant="dangerOutline"
+                  size="sm"
+                  icon="trash"
+                  className="w-full sm:w-fit"
                   disabled={pending}
                   onClick={() => setItems(items.filter((_, itemIndex) => itemIndex !== index))}
                 >
@@ -227,6 +236,7 @@ export function ChecklistForm() {
           {!editing && items.length < 30 ? (
             <Button
               variant="secondary"
+              icon="plus"
               className="w-full sm:w-auto"
               disabled={pending}
               onClick={() => setItems([...items, ""])}
@@ -234,7 +244,7 @@ export function ChecklistForm() {
               Madde ekle
             </Button>
           ) : null}
-          <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row">
+          <div className="flex flex-col gap-3 border-t border-line pt-5 sm:flex-row">
             <Button type="submit" className="w-full sm:w-auto" disabled={pending}>
               {pending ? "Kaydediliyor" : "Kaydet"}
             </Button>
@@ -248,7 +258,7 @@ export function ChecklistForm() {
             </Button>
           </div>
         </form>
-      </Card>
+      </FormLayout>
     </div>
   );
 }

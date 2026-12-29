@@ -16,14 +16,25 @@ export function ListPager({
   onNext,
 }: ListPagerProps) {
   return (
-    <div className="flex flex-wrap items-center gap-4">
-      <Button variant="secondary" disabled={disabled || page === 0} onClick={onPrevious}>
+    <nav aria-label="Sayfalar" className="flex items-center justify-between gap-4 sm:justify-end">
+      <Button
+        variant="secondary"
+        icon="arrowLeft"
+        disabled={disabled || page === 0}
+        onClick={onPrevious}
+      >
         Önceki
       </Button>
-      <p className="text-helper text-muted">Sayfa {page + 1}</p>
-      <Button variant="secondary" disabled={disabled || !hasMore} onClick={onNext}>
+      <p className="text-helper font-semibold text-muted tabular-nums">Sayfa {page + 1}</p>
+      <Button
+        variant="secondary"
+        icon="arrowRight"
+        className="flex-row-reverse"
+        disabled={disabled || !hasMore}
+        onClick={onNext}
+      >
         Sonraki
       </Button>
-    </div>
+    </nav>
   );
 }

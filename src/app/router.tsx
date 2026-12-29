@@ -143,7 +143,8 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <Navigate to="santiyeler" replace /> },
           { path: "santiyeler", element: <SiteList canManage={false} /> },
-          { path: "personel", element: <PersonnelList canManage={false} siteScope="member" /> },
+          { path: "personel", element: <PersonnelList canManage={false} canInvite siteScope="member" /> },
+          { path: "personel/yeni", element: <PersonnelForm /> },
           {
             path: "duyurular",
             element: (
@@ -239,12 +240,11 @@ export const router = createBrowserRouter([
               <AnnouncementList
                 canWrite={false}
                 siteScope="member"
-                newPath="/calisan/duyurular/yeni"
+                newPath="/calisan/duyurular"
                 editBase="/calisan/duyurular"
               />
             ),
           },
-          { path: "duyurular/yeni", element: <AnnouncementForm /> },
           {
             path: "faaliyet",
             element: (
@@ -273,15 +273,15 @@ export const router = createBrowserRouter([
             children: [
               { index: true, element: <Navigate to="kontrol" replace /> },
               { path: "kontrol", element: <ChecklistList siteScope="member" /> },
-              { path: "kontrol/yeni", element: <ChecklistForm /> },
               { path: "tehlike", element: <HazardList siteScope="member" /> },
               { path: "tehlike/yeni", element: <HazardForm /> },
               { path: "olay", element: <IncidentList siteScope="member" /> },
               { path: "olay/yeni", element: <IncidentForm /> },
               { path: "duzeltici", element: <ActionList siteScope="member" /> },
-              { path: "duzeltici/yeni", element: <ActionForm /> },
+              { path: "*", element: <Navigate to="kontrol" replace /> },
             ],
           },
+          { path: "*", element: <Navigate to="gorevler" replace /> },
         ],
       },
     ],

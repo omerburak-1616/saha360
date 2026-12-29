@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Skeleton } from "../../components/ui/Skeleton.tsx";
 import { PageHeader } from "../../components/ui/PageHeader.tsx";
-import { FilterBar } from "../../components/ui/FilterBar.tsx";
+import { FilterBar, ScopeNote } from "../../components/ui/FilterBar.tsx";
 import { Alert } from "../../components/ui/Alert.tsx";
+import { Badge } from "../../components/ui/Badge.tsx";
 import { Button } from "../../components/ui/Button.tsx";
 import { RowConfirm } from "../../components/ui/RowConfirm.tsx";
 import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
@@ -92,8 +93,13 @@ export function MaterialList({ siteScope, newPath, editBase }: MaterialListProps
   }
 
   const columns: readonly DataTableColumn<MaterialListRow>[] = [
+    {
+      key: "name",
+      header: "Malzeme",
+      kind: "primary",
+      cell: (row) => <span className="font-semibold">{row.name}</span>,
+    },
     { key: "site", header: "Şantiye", cell: (row) => row.siteName },
-    { key: "name", header: "Ad", cell: (row) => row.name },
     {
       key: "amount",
       header: "Miktar",
@@ -102,8 +108,18 @@ export function MaterialList({ siteScope, newPath, editBase }: MaterialListProps
       ),
     },
     {
+      key: "stock",
+      header: "Stok",
+      cell: (row) => (
+        <Badge tone={row.quantity > 0 ? "success" : "danger"}>
+          {row.quantity > 0 ? "Stokta" : "Tükendi"}
+        </Badge>
+      ),
+    },
+    {
       key: "action",
       header: "İşlem",
+      kind: "actions",
       cell: (row) => (
         <div className="flex flex-wrap gap-2 sm:flex-nowrap">
           <Button size="sm" icon="pencil" variant="secondary" onClick={() => navigate(`${editBase}/${row.id}`)}>
@@ -127,7 +143,7 @@ export function MaterialList({ siteScope, newPath, editBase }: MaterialListProps
 
   return (
     <div className="flex flex-col gap-section">
-      <PageHeader title="Malzeme" description="Malzeme kartları ve güncel miktarlar.">
+      <PageHeader icon="package" title="Malzeme" description="Malzeme kartları ve güncel miktarlar.">
         <Button icon="plus" className="w-full sm:w-auto" onClick={() => navigate(newPath)}>
           Yeni malzeme
         </Button>
@@ -151,6 +167,7 @@ export function MaterialList({ siteScope, newPath, editBase }: MaterialListProps
         <Skeleton />
       ) : siteScope === "member" && scope.sites.length === 0 ? (
         <EmptyState
+          icon="package"
           title="Bağlı şantiye yok."
           description="Malzeme kartı, bağlı olduğunuz şantiyede burada görünür."
         />
@@ -173,12 +190,10 @@ export function MaterialList({ siteScope, newPath, editBase }: MaterialListProps
               </ChoiceField>
             </FilterBar>
           ) : scope.siteName ? (
-            <p className="text-body text-muted">
-              Şantiye: <span className="font-semibold text-ink">{scope.siteName}</span>
-            </p>
+            <ScopeNote name={scope.siteName} />
           ) : null}
           {scope.hasMoreSites ? (
-            <p className="text-helper text-muted">Listede ilk 20 şantiye vardır.</p>
+            <p className="text-helper text-muted">Listede ilk 100 şantiye vardır.</p>
           ) : null}
           {loading ? (
             <Skeleton />
@@ -186,6 +201,7 @@ export function MaterialList({ siteScope, newPath, editBase }: MaterialListProps
             <Alert>{error}</Alert>
           ) : rows.length === 0 ? (
             <EmptyState
+              icon="package"
               title="Malzeme kartı yok."
               description="Yeni malzeme kartı ekleyin."
               action={

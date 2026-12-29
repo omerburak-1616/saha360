@@ -1,26 +1,14 @@
 import { userError } from "../../lib/db-error.ts";
+import { inspectFile, MAX_FILE_BYTES, MAX_FILE_MB, MIME_LABEL } from "../../lib/file-check.ts";
 import { isUuid } from "../../lib/input.ts";
 import { pageRange, takePage } from "../../lib/pagination.ts";
 import { supabase } from "../../lib/supabase.ts";
 import type { UserRole } from "../../types/database.ts";
 
-export const MAX_FILE_BYTES = 5 * 1024 * 1024;
+export { inspectFile, MAX_FILE_BYTES, MAX_FILE_MB, MIME_LABEL };
+export type { CheckedFile } from "../../lib/file-check.ts";
+
 const SIGNED_URL_SECONDS = 60;
-
-const MIME_BY_EXTENSION: Record<string, string> = {
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  png: "image/png",
-  webp: "image/webp",
-  pdf: "application/pdf",
-};
-
-export const MIME_LABEL: Record<string, string> = {
-  "image/jpeg": "JPEG",
-  "image/png": "PNG",
-  "image/webp": "WebP",
-  "application/pdf": "PDF",
-};
 
 export type FileListRow = {
   id: string;
@@ -31,11 +19,6 @@ export type FileListRow = {
   sizeBytes: number;
   storagePath: string;
   createdAt: string;
-};
-
-export type CheckedFile = {
-  mime: string;
-  fileName: string;
 };
 
 export function filesPath(role: UserRole): string {
@@ -56,45 +39,6 @@ export function formatFileSize(bytes: number): string {
     return `${new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 1 }).format(bytes / 1024)} KB`;
   }
   return `${new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 1 }).format(bytes / (1024 * 1024))} MB`;
-}
-
-function extensionOf(name: string): string {
-  const base = name.split(/[/\\]/).pop() ?? "";
-  const dot = base.lastIndexOf(".");
-  if (dot <= 0 || dot === base.length - 1) {
-    return "";
-  }
-  return base.slice(dot + 1).toLowerCase();
-}
-
-function displayName(name: string): string {
-  const base = name.split(/[/\\]/).pop() ?? "";
-  let cleaned = "";
-  for (const char of base) {
-    if (char.charCodeAt(0) >= 32) {
-      cleaned += char;
-    }
-  }
-  cleaned = cleaned.trim();
-  if (cleaned.length < 1) {
-    return "belge";
-  }
-  return cleaned.slice(0, 200);
-}
-
-export function inspectFile(file: File): { ok: true; value: CheckedFile } | { ok: false; message: string } {
-  if (file.size > MAX_FILE_BYTES) {
-    return { ok: false, message: "Dosya 5 MB sınırını aşıyor." };
-  }
-  if (file.size < 1) {
-    return { ok: false, message: "Dosya boş." };
-  }
-  const mime = file.type === "image/jpg" ? "image/jpeg" : file.type;
-  const expected = MIME_BY_EXTENSION[extensionOf(file.name)];
-  if (!expected || mime !== expected || !MIME_LABEL[mime]) {
-    return { ok: false, message: "Yalnız JPEG, PNG, WebP veya PDF yüklenir." };
-  }
-  return { ok: true, value: { mime, fileName: displayName(file.name) } };
 }
 
 async function siteNameMap(siteIds: readonly string[]): Promise<Map<string, string>> {
@@ -184,7 +128,10 @@ export async function uploadDocument(
     uploaded_by: uploadedBy,
   });
   if (inserted.error) {
-    await supabase.storage.from("site-files").remove([storagePath]);
+    const removed = await supabase.storage.from("site-files").remove([storagePath]);
+    if (removed.error && import.meta.env.DEV) {
+      console.warn("Yüklenen dosya kayıttan sonra temizlenemedi.");
+    }
     throw userError(inserted.error, "Dosya kaydedilemedi.");
   }
 }

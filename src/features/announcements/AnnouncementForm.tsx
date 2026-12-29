@@ -5,7 +5,7 @@ import { Skeleton } from "../../components/ui/Skeleton.tsx";
 import { PageHeader } from "../../components/ui/PageHeader.tsx";
 import { Alert } from "../../components/ui/Alert.tsx";
 import { Button } from "../../components/ui/Button.tsx";
-import { Card } from "../../components/ui/Card.tsx";
+import { FormLayout } from "../../components/ui/FormLayout.tsx";
 import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
 import { EmptyState } from "../../components/ui/EmptyState.tsx";
 import { TextArea } from "../../components/ui/TextArea.tsx";
@@ -138,7 +138,7 @@ export function AnnouncementForm() {
   if (sites.length === 0) {
     return (
       <div className="flex flex-col gap-section">
-        <PageHeader title={editing ? "Duyuruyu düzenle" : "Yeni duyuru"} />
+        <PageHeader icon="megaphone" back={listPath} title={editing ? "Duyuruyu düzenle" : "Yeni duyuru"} />
         <EmptyState
           title={profile.role === "admin" ? "Henüz şantiye yok." : "Bağlı şantiye yok."}
           description={
@@ -161,11 +161,18 @@ export function AnnouncementForm() {
 
   return (
     <div className="flex flex-col gap-section">
-      <PageHeader title={editing ? "Duyuruyu düzenle" : "Yeni duyuru"} />
+      <PageHeader icon="megaphone" back={listPath} title={editing ? "Duyuruyu düzenle" : "Yeni duyuru"} />
       {formError ? (
         <Alert>{formError}</Alert>
       ) : null}
-      <Card>
+      <FormLayout
+        icon="megaphone"
+        tips={[
+          "Duyuruyu seçilen şantiyeye bağlı herkes görür.",
+          "Başlık kısa olsun; tarih, saat ve yer metinde yazsın.",
+          "Kaydedilen duyurunun şantiyesi değişmez.",
+        ]}
+      >
         <form noValidate className="form-grid" onSubmit={onSubmit}>
           <ChoiceField
             id="announcement-site"
@@ -184,7 +191,7 @@ export function AnnouncementForm() {
             ))}
           </ChoiceField>
           {hasMoreSites ? (
-            <p className="text-helper text-muted">Listede ilk 20 şantiye vardır.</p>
+            <p className="text-helper text-muted">Listede ilk 100 şantiye vardır.</p>
           ) : null}
           <TextField
             id="announcement-title"
@@ -204,7 +211,7 @@ export function AnnouncementForm() {
             error={fieldErrors["announcement-body"]}
             onChange={(event) => setBody(event.target.value)}
           />
-          <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row">
+          <div className="flex flex-col gap-3 border-t border-line pt-5 sm:flex-row">
             <Button type="submit" className="w-full sm:w-auto" disabled={pending}>
               {pending ? "Kaydediliyor" : "Kaydet"}
             </Button>
@@ -218,7 +225,7 @@ export function AnnouncementForm() {
             </Button>
           </div>
         </form>
-      </Card>
+      </FormLayout>
     </div>
   );
 }

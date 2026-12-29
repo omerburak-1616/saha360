@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { WelcomeHero } from "../../components/layout/WelcomeHero.tsx";
 import { Skeleton } from "../../components/ui/Skeleton.tsx";
 import { PageHeader } from "../../components/ui/PageHeader.tsx";
 import { Alert } from "../../components/ui/Alert.tsx";
@@ -9,6 +10,8 @@ import { RowConfirm } from "../../components/ui/RowConfirm.tsx";
 import { DataTable } from "../../components/ui/DataTable.tsx";
 import type { DataTableColumn } from "../../components/ui/DataTable.tsx";
 import { EmptyState } from "../../components/ui/EmptyState.tsx";
+import { Icon } from "../../components/ui/Icon.tsx";
+import type { IconName } from "../../components/ui/Icon.tsx";
 import { ListPager } from "../../components/ui/ListPager.tsx";
 import { Toast } from "../../components/ui/Toast.tsx";
 import { readPage } from "../../lib/pagination.ts";
@@ -92,7 +95,22 @@ export function SiteList({ canManage }: SiteListProps) {
 
   const columns = useMemo<readonly DataTableColumn<SiteRow>[]>(() => {
     const base: DataTableColumn<SiteRow>[] = [
-      { key: "name", header: "Ad", cell: (row) => <span className="font-semibold">{row.name}</span> },
+      {
+        key: "name",
+        header: "Şantiye",
+        wrap: true,
+        kind: "primary",
+        cell: (row) => (
+          <>
+            <span className="block font-semibold">{row.name}</span>
+            {row.description ? (
+              <span className="mt-0.5 line-clamp-2 block max-w-prose text-helper text-muted">
+                {row.description}
+              </span>
+            ) : null}
+          </>
+        ),
+      },
       {
         key: "location",
         header: "Konum",
@@ -119,6 +137,7 @@ export function SiteList({ canManage }: SiteListProps) {
       {
         key: "action",
         header: "İşlem",
+        kind: "actions",
         cell: (row) => (
           <div className="flex flex-wrap gap-2 sm:flex-nowrap">
             <Button
@@ -155,16 +174,41 @@ export function SiteList({ canManage }: SiteListProps) {
 
   return (
     <div className="flex flex-col gap-section">
-      <PageHeader title="Şantiyeler" description="Şantiyelerin konumu, durumu ve başlangıç tarihi.">
-        {canManage ? (
+      {canManage ? (
+        <PageHeader
+          icon="building"
+          title="Şantiyeler"
+          description="Şantiyelerin konumu, durumu ve başlangıç tarihi."
+        >
           <Button
+            icon="plus"
             className="w-full sm:w-auto"
             onClick={() => navigate("/admin/santiyeler/yeni")}
           >
             Yeni şantiye
           </Button>
-        ) : null}
-      </PageHeader>
+        </PageHeader>
+      ) : (
+        <WelcomeHero description="Bağlı olduğunuz şantiyeler aşağıda. Kısayollar o şantiyenin kayıtlarını açar.">
+          <Button variant="brand" icon="plus" onClick={() => navigate("/sef/gorevler/yeni")}>
+            Yeni görev
+          </Button>
+          <Button
+            variant="brandOutline"
+            icon="clipboard"
+            onClick={() => navigate("/sef/faaliyet/yeni")}
+          >
+            Rapor yaz
+          </Button>
+          <Button
+            variant="brandOutline"
+            icon="megaphone"
+            onClick={() => navigate("/sef/duyurular/yeni")}
+          >
+            Duyuru yaz
+          </Button>
+        </WelcomeHero>
+      )}
       {notice ? (
         <Toast
           tone="success"
@@ -184,6 +228,7 @@ export function SiteList({ canManage }: SiteListProps) {
         <Alert>{error}</Alert>
       ) : rows.length === 0 ? (
         <EmptyState
+          icon="building"
           title="Henüz şantiye yok."
           description={
             canManage
@@ -200,12 +245,23 @@ export function SiteList({ canManage }: SiteListProps) {
         />
       ) : (
         <>
-          <DataTable
-            caption="Şantiye listesi"
-            columns={columns}
-            rows={rows}
-            getRowKey={(row) => row.id}
-          />
+          {canManage ? (
+            <DataTable
+              caption="Şantiye listesi"
+              columns={columns}
+              rows={rows}
+              getRowKey={(row) => row.id}
+            />
+          ) : (
+            <section className="flex flex-col gap-4">
+              <h2 className="type-display text-heading text-navy">Şantiyelerim</h2>
+              <ul className="grid gap-section lg:grid-cols-2">
+                {rows.map((row) => (
+                  <SiteCard key={row.id} site={row} />
+                ))}
+              </ul>
+            </section>
+          )}
           {page > 0 || hasMore ? (
             <ListPager
               page={page}
@@ -217,5 +273,55 @@ export function SiteList({ canManage }: SiteListProps) {
         </>
       )}
     </div>
+  );
+}
+
+const SHORTCUTS: readonly { label: string; path: string; icon: IconName }[] = [
+  { label: "Görevler", path: "gorevler", icon: "tasks" },
+  { label: "Faaliyet", path: "faaliyet", icon: "clipboard" },
+  { label: "Talepler", path: "talepler", icon: "inbox" },
+  { label: "Stok", path: "stok", icon: "layers" },
+];
+
+function SiteCard({ site }: { site: SiteRow }) {
+  return (
+    <li className="flex flex-col rounded-card border border-line bg-surface shadow-card">
+      <div className="flex flex-1 flex-col gap-3 p-card sm:p-section">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <h3 className="type-display min-w-0 text-[1.25rem] leading-7 text-navy">{site.name}</h3>
+          <Badge tone={STATUS_TONE[site.status]}>{SITE_STATUS_LABEL[site.status]}</Badge>
+        </div>
+        {site.description ? (
+          <p className="line-clamp-3 text-body text-muted">{site.description}</p>
+        ) : null}
+        <dl className="mt-auto flex flex-wrap gap-x-6 gap-y-2 pt-2 text-helper">
+          <div className="flex items-center gap-2">
+            <Icon name="pin" className="size-4 text-accent" />
+            <dt className="sr-only">Konum</dt>
+            <dd>{site.location === "" ? "Konum yazılmadı" : site.location}</dd>
+          </div>
+          <div className="flex items-center gap-2">
+            <Icon name="calendar" className="size-4 text-accent" />
+            <dt className="text-muted">Başlangıç</dt>
+            <dd className="tabular-nums">{formatSiteDate(site.start_date)}</dd>
+          </div>
+        </dl>
+      </div>
+      <nav
+        aria-label={`${site.name} kısayolları`}
+        className="grid grid-cols-2 gap-px overflow-hidden rounded-b-card border-t border-line bg-line sm:grid-cols-4"
+      >
+        {SHORTCUTS.map((shortcut) => (
+          <Link
+            key={shortcut.path}
+            to={`/sef/${shortcut.path}?santiye=${site.id}`}
+            className="flex min-h-12 items-center justify-center gap-2 bg-subtle text-helper font-semibold text-navy transition-colors hover:bg-accent-soft hover:text-accent focus-visible:-outline-offset-2"
+          >
+            <Icon name={shortcut.icon} className="size-4" />
+            {shortcut.label}
+          </Link>
+        ))}
+      </nav>
+    </li>
   );
 }

@@ -5,7 +5,7 @@ import { Skeleton } from "../../components/ui/Skeleton.tsx";
 import { PageHeader } from "../../components/ui/PageHeader.tsx";
 import { Alert } from "../../components/ui/Alert.tsx";
 import { Button } from "../../components/ui/Button.tsx";
-import { Card } from "../../components/ui/Card.tsx";
+import { FormLayout } from "../../components/ui/FormLayout.tsx";
 import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
 import { TextArea } from "../../components/ui/TextArea.tsx";
 import { TextField } from "../../components/ui/TextField.tsx";
@@ -105,11 +105,18 @@ export function SiteForm() {
 
   return (
     <div className="flex flex-col gap-section">
-      <PageHeader title={editing ? "Şantiyeyi düzenle" : "Yeni şantiye"} />
+      <PageHeader icon="building" back={"/admin/santiyeler"} title={editing ? "Şantiyeyi düzenle" : "Yeni şantiye"} />
       {formError ? (
         <Alert>{formError}</Alert>
       ) : null}
-      <Card>
+      <FormLayout
+        icon="building"
+        tips={[
+          "Ad ve durum zorunludur, diğer alanlar sonra da yazılabilir.",
+          "Şantiye kaydedilince personel, görev ve stok ona bağlanabilir.",
+          "İlişkili kaydı olan şantiye silinemez.",
+        ]}
+      >
         <form noValidate className="form-grid" onSubmit={onSubmit}>
           <TextField
             id="site-name"
@@ -157,7 +164,7 @@ export function SiteForm() {
             error={fieldErrors["site-description"]}
             onChange={(event) => setDescription(event.target.value)}
           />
-          <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row">
+          <div className="flex flex-col gap-3 border-t border-line pt-5 sm:flex-row">
             <Button type="submit" className="w-full sm:w-auto" disabled={pending}>
               {pending ? "Kaydediliyor" : "Kaydet"}
             </Button>
@@ -171,7 +178,7 @@ export function SiteForm() {
             </Button>
           </div>
         </form>
-      </Card>
+      </FormLayout>
     </div>
   );
 }

@@ -3,16 +3,20 @@ import { Icon } from "./Icon.tsx";
 import type { IconName } from "./Icon.tsx";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "secondary" | "danger" | "dangerOutline";
+  variant?: "primary" | "secondary" | "danger" | "dangerOutline" | "brand" | "brandOutline";
   size?: "md" | "sm";
   icon?: IconName;
 };
 
+// brand ve brandOutline yalnızca lacivert pafta zemini üzerinde kullanılır.
 const variantClass = {
-  primary: "bg-accent text-on-accent shadow-card hover:brightness-110",
-  secondary: "border border-line bg-surface text-ink hover:border-accent hover:bg-accent-soft",
-  danger: "bg-danger text-on-accent shadow-card hover:brightness-110",
+  primary: "bg-accent text-on-accent shadow-button hover:brightness-110",
+  secondary:
+    "border border-line bg-surface text-ink shadow-card hover:border-accent hover:text-accent",
+  danger: "bg-danger text-on-accent hover:brightness-110",
   dangerOutline: "border border-line bg-surface text-danger hover:border-danger hover:bg-danger/10",
+  brand: "bg-sidebar-ink text-sidebar-deep hover:bg-sidebar-muted",
+  brandOutline: "border border-white/25 bg-white/10 text-sidebar-ink hover:bg-white/20",
 } as const;
 
 // Küçük boy yalnızca fareyle kullanılan genişlikte küçülür; telefonda 44 px kalır.
@@ -34,7 +38,7 @@ export function Button({
     <button
       type={type}
       className={[
-        "inline-flex cursor-pointer items-center justify-center gap-2 rounded-card font-semibold whitespace-nowrap",
+        "inline-flex cursor-pointer items-center justify-center gap-2 rounded-control font-semibold whitespace-nowrap",
         "transition duration-150 enabled:active:scale-[0.98]",
         "disabled:cursor-not-allowed disabled:opacity-60",
         sizeClass[size],

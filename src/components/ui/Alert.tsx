@@ -6,20 +6,30 @@ type AlertProps = {
   children: ReactNode;
 };
 
-const toneClass = {
-  danger: "border-danger/40 bg-danger/10 text-danger",
-  info: "border-accent/30 bg-accent-soft text-ink",
-  warning: "border-warning/40 bg-warning/10 text-warning",
+const frameClass = {
+  danger: "border-danger/30 bg-danger/8",
+  info: "border-accent/25 bg-accent-soft",
+  warning: "border-warning/30 bg-warning/8",
+} as const;
+
+const iconClass = {
+  danger: "bg-danger/15 text-danger",
+  info: "bg-accent/15 text-accent",
+  warning: "bg-warning/15 text-warning",
 } as const;
 
 export function Alert({ tone = "danger", children }: AlertProps) {
   return (
     <div
       role={tone === "danger" ? "alert" : undefined}
-      className={`flex items-start gap-3 rounded-card border px-4 py-3 text-body ${toneClass[tone]}`}
+      className={`flex items-start gap-3 rounded-card border p-3 text-body text-ink ${frameClass[tone]}`}
     >
-      <Icon name={tone === "info" ? "info" : "alert"} className="mt-0.5 size-5" />
-      <p className="min-w-0 flex-1">{children}</p>
+      <span
+        className={`flex size-8 shrink-0 items-center justify-center rounded-control ${iconClass[tone]}`}
+      >
+        <Icon name={tone === "info" ? "info" : "alert"} />
+      </span>
+      <p className="min-w-0 flex-1 py-1">{children}</p>
     </div>
   );
 }

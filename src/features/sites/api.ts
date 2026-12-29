@@ -2,7 +2,7 @@ import { userError } from "../../lib/db-error.ts";
 import { formatTrDate } from "../../lib/format.ts";
 import type { ParseResult } from "../../lib/input.ts";
 import { isIsoDate, isUuid } from "../../lib/input.ts";
-import { pageRange, takePage } from "../../lib/pagination.ts";
+import { CHOICE_SIZE, pageRange, takePage } from "../../lib/pagination.ts";
 import { supabase } from "../../lib/supabase.ts";
 import type { SiteRow, SiteStatus } from "../../types/database.ts";
 
@@ -107,7 +107,7 @@ export async function listSites(page: number): Promise<{ rows: SiteRow[]; hasMor
 }
 
 export async function listSiteChoices(): Promise<{ rows: SiteChoice[]; hasMore: boolean }> {
-  const { from, to } = pageRange(0);
+  const { from, to } = pageRange(0, CHOICE_SIZE);
   const { data, error } = await supabase
     .from("sites")
     .select("id, name")
@@ -116,7 +116,7 @@ export async function listSiteChoices(): Promise<{ rows: SiteChoice[]; hasMore: 
   if (error) {
     throw userError(error, "Şantiyeler alınamadı.");
   }
-  return takePage(data ?? []);
+  return takePage(data ?? [], CHOICE_SIZE);
 }
 
 export async function readSite(id: string): Promise<SiteRow | null> {

@@ -32,23 +32,31 @@ export function RowConfirm({
       >
         {confirmLabel}
       </Button>
-      <Modal open={asking} title="Emin misiniz?" onClose={() => setAsking(false)}>
-        <p className="mt-2 text-body break-words">{question}</p>
-        <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Button variant="secondary" onClick={() => setAsking(false)}>
-            Vazgeç
-          </Button>
-          <Button
-            variant={tone}
-            disabled={pending}
-            onClick={() => {
-              setAsking(false);
-              onConfirm();
-            }}
-          >
-            {confirmLabel}
-          </Button>
-        </div>
+      <Modal
+        open={asking}
+        title="Emin misiniz?"
+        icon={icon}
+        tone={tone}
+        onClose={() => setAsking(false)}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setAsking(false)}>
+              Vazgeç
+            </Button>
+            <Button
+              variant={tone}
+              disabled={pending}
+              onClick={() => {
+                setAsking(false);
+                onConfirm();
+              }}
+            >
+              {confirmLabel}
+            </Button>
+          </>
+        }
+      >
+        <p className="mt-1 text-body break-words text-muted">{question}</p>
       </Modal>
     </>
   );

@@ -14,9 +14,9 @@ const VISIBLE_MS = 6000;
 const LEAVE_MS = 160;
 
 const toneClass: Record<ToastTone, string> = {
-  neutral: "bg-accent-soft text-accent",
-  success: "bg-success/10 text-success",
-  danger: "bg-danger/10 text-danger",
+  neutral: "bg-accent text-on-accent",
+  success: "bg-success text-on-accent",
+  danger: "bg-danger text-on-accent",
 };
 
 export function Toast(props: ToastProps) {
@@ -63,7 +63,7 @@ function ToastBody({ message, tone = "neutral", onClose }: ToastProps) {
       onFocus={() => setHeld(true)}
       onBlur={() => setHeld(false)}
     >
-      <span className={`flex size-8 shrink-0 items-center justify-center rounded-full ${toneClass[tone]}`}>
+      <span className={`flex size-8 shrink-0 items-center justify-center rounded-control ${toneClass[tone]}`}>
         <Icon
           name={tone === "success" ? "check" : tone === "danger" ? "alert" : "info"}
           className={tone === "success" ? "toast-check size-5" : "size-5"}
@@ -75,7 +75,7 @@ function ToastBody({ message, tone = "neutral", onClose }: ToastProps) {
           type="button"
           aria-label="Bildirimi kapat"
           onClick={() => setLeaving(true)}
-          className="-m-1 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-card text-muted transition-colors hover:bg-canvas hover:text-ink"
+          className="-m-1 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-control text-muted transition-colors hover:bg-canvas hover:text-ink"
         >
           <Icon name="close" />
         </button>

@@ -5,7 +5,7 @@ import { Skeleton } from "../../components/ui/Skeleton.tsx";
 import { PageHeader } from "../../components/ui/PageHeader.tsx";
 import { Alert } from "../../components/ui/Alert.tsx";
 import { Button } from "../../components/ui/Button.tsx";
-import { Card } from "../../components/ui/Card.tsx";
+import { FormLayout } from "../../components/ui/FormLayout.tsx";
 import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
 import { EmptyState } from "../../components/ui/EmptyState.tsx";
 import { TextArea } from "../../components/ui/TextArea.tsx";
@@ -154,7 +154,7 @@ export function DailyReportForm() {
   if (sites.length === 0) {
     return (
       <div className="flex flex-col gap-section">
-        <PageHeader title="Faaliyet raporu" />
+        <PageHeader icon="clipboard" back={listPath} title="Faaliyet raporu" />
         <EmptyState
           title={profile.role === "admin" ? "Henüz şantiye yok." : "Bağlı şantiye yok."}
           description={
@@ -169,11 +169,18 @@ export function DailyReportForm() {
 
   return (
     <div className="flex flex-col gap-section">
-      <PageHeader title="Faaliyet raporu" />
+      <PageHeader icon="clipboard" back={listPath} title="Faaliyet raporu" />
       {formError ? (
         <Alert>{formError}</Alert>
       ) : null}
-      <Card>
+      <FormLayout
+        icon="clipboard"
+        tips={[
+          "Her şantiye için günde bir rapor tutulur.",
+          "Aynı güne yeniden yazarsanız önceki özet değişir.",
+          "Yapılan işi, çalışan sayısını ve aksayan konuyu yazın.",
+        ]}
+      >
         <form noValidate className="form-grid" onSubmit={onSubmit}>
           <ChoiceField
             id="report-site"
@@ -191,7 +198,7 @@ export function DailyReportForm() {
             ))}
           </ChoiceField>
           {hasMoreSites ? (
-            <p className="text-helper text-muted">Listede ilk 20 şantiye vardır.</p>
+            <p className="text-helper text-muted">Listede ilk 100 şantiye vardır.</p>
           ) : null}
           <TextField
             id="report-date"
@@ -214,7 +221,7 @@ export function DailyReportForm() {
           <p className="text-helper text-muted">
             Aynı şantiye ve tarih için kayıt varsa bu özet onun yerine yazılır.
           </p>
-          <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row">
+          <div className="flex flex-col gap-3 border-t border-line pt-5 sm:flex-row">
             <Button type="submit" className="w-full sm:w-auto" disabled={pending}>
               {pending ? "Kaydediliyor" : "Kaydet"}
             </Button>
@@ -228,7 +235,7 @@ export function DailyReportForm() {
             </Button>
           </div>
         </form>
-      </Card>
+      </FormLayout>
     </div>
   );
 }

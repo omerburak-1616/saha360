@@ -132,31 +132,47 @@ export function FinanceList() {
 
   const columns: readonly DataTableColumn<FinanceListRow>[] = [
     {
+      key: "category",
+      header: "Kategori",
+      wrap: true,
+      kind: "primary",
+      cell: (row) => (
+        <>
+          <span className="block font-semibold">{row.category}</span>
+          {row.note ? <span className="mt-0.5 block text-helper text-muted">{row.note}</span> : null}
+        </>
+      ),
+    },
+    {
       key: "date",
       header: "Tarih",
-      cell: (row) => <span className="whitespace-nowrap">{formatTrDate(row.entryDate)}</span>,
+      cell: (row) => <span className="whitespace-nowrap tabular-nums">{formatTrDate(row.entryDate)}</span>,
     },
     { key: "site", header: "Şantiye", cell: (row) => row.siteName },
     {
       key: "kind",
       header: "Tür",
       cell: (row) => (
-        <Badge tone={row.kind === "gelir" ? "success" : "danger"}>
+        <Badge
+          tone={row.kind === "gelir" ? "accent" : "neutral"}
+          icon={row.kind === "gelir" ? "arrowDown" : "arrowUp"}
+        >
           {FINANCE_KIND_LABEL[row.kind]}
         </Badge>
       ),
     },
-    { key: "category", header: "Kategori", cell: (row) => row.category },
     {
       key: "amount",
       header: "Tutar",
       align: "right",
-      cell: (row) => <span className="font-semibold tabular-nums">{formatTrMoney(row.amount)}</span>,
+      cell: (row) => (
+        <span className="font-semibold whitespace-nowrap tabular-nums">{formatTrMoney(row.amount)}</span>
+      ),
     },
-    { key: "note", header: "Not", wrap: true, cell: (row) => row.note || "—" },
     {
       key: "action",
       header: "İşlem",
+      kind: "actions",
       cell: (row) => (
         <div className="flex flex-wrap gap-2 sm:flex-nowrap">
           <Button size="sm" icon="pencil" variant="secondary" onClick={() => navigate(`/admin/finans/${row.id}`)}>
@@ -195,7 +211,7 @@ export function FinanceList() {
 
   return (
     <div className="flex flex-col gap-section">
-      <PageHeader title="Gelir-Gider" description="Şantiyelerin gelir ve gider kayıtları.">
+      <PageHeader icon="wallet" title="Gelir-Gider" description="Şantiyelerin gelir ve gider kayıtları.">
         <Button icon="plus" className="w-full sm:w-auto" onClick={() => navigate("/admin/finans/yeni")}>
           Yeni kayıt
         </Button>
@@ -219,6 +235,7 @@ export function FinanceList() {
         <Skeleton />
       ) : scope.sites.length === 0 ? (
         <EmptyState
+          icon="wallet"
           title="Henüz şantiye yok."
           description="Gelir veya gider için önce şantiye ekleyin."
         />
@@ -259,7 +276,7 @@ export function FinanceList() {
             </div>
           </FilterBar>
           {scope.hasMoreSites ? (
-            <p className="text-helper text-muted">Listede ilk 20 şantiye vardır.</p>
+            <p className="text-helper text-muted">Listede ilk 100 şantiye vardır.</p>
           ) : null}
           {rangeError ? null : loading ? (
             <Skeleton />
@@ -267,18 +284,23 @@ export function FinanceList() {
             <Alert>{error}</Alert>
           ) : (
             <>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-3">
                 <StatCard
                   label="Gelir toplamı"
                   icon="arrowDown"
-                  tone="success"
                   value={formatTrMoney(matched?.income ?? 0)}
                 />
                 <StatCard
                   label="Gider toplamı"
                   icon="arrowUp"
-                  tone="danger"
+                  tone="navy"
                   value={formatTrMoney(matched?.expense ?? 0)}
+                />
+                <StatCard
+                  label="Net"
+                  icon="wallet"
+                  tone={(matched?.income ?? 0) >= (matched?.expense ?? 0) ? "success" : "warning"}
+                  value={formatTrMoney((matched?.income ?? 0) - (matched?.expense ?? 0))}
                 />
               </div>
               {matched?.truncated ? (
@@ -286,6 +308,7 @@ export function FinanceList() {
               ) : null}
               {rows.length === 0 ? (
                 <EmptyState
+                  icon="wallet"
                   title="Bu aralıkta kayıt yok."
                   description="Tür, tutar, kategori, tarih ve şantiye ile yeni kayıt ekleyin."
                   action={

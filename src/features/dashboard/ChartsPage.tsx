@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import type { ReactNode } from "react";
 import {
   Bar,
   BarChart,
   CartesianGrid,
-  Legend,
+  ComposedChart,
+  LabelList,
+  Line,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -14,6 +17,7 @@ import { Alert } from "../../components/ui/Alert.tsx";
 import { Card } from "../../components/ui/Card.tsx";
 import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
 import { EmptyState } from "../../components/ui/EmptyState.tsx";
+import { Icon } from "../../components/ui/Icon.tsx";
 import { Skeleton } from "../../components/ui/Skeleton.tsx";
 import { formatTrDate, formatTrMoney, formatTrNumber } from "../../lib/format.ts";
 import { useTheme } from "../../lib/theme.ts";
@@ -28,15 +32,24 @@ type ChartLoad = {
 };
 
 type Palette = Record<
-  "accent" | "success" | "warning" | "danger" | "muted" | "line" | "surface" | "ink",
+  | "accent"
+  | "navy"
+  | "spark"
+  | "fill-success"
+  | "fill-warning"
+  | "muted"
+  | "line"
+  | "surface"
+  | "ink",
   string
 >;
 
 const PALETTE_KEYS = [
   "accent",
-  "success",
-  "warning",
-  "danger",
+  "navy",
+  "spark",
+  "fill-success",
+  "fill-warning",
   "muted",
   "line",
   "surface",
@@ -60,17 +73,14 @@ function hasFinanceData(data: ChartData): boolean {
   return data.months.some((point) => point.gelir > 0 || point.gider > 0);
 }
 
-function ChartScroll({ children }: { children: ReactNode }) {
-  return (
-    <div className="max-w-full min-w-0 overflow-x-auto">
-      <div className="h-72 min-w-[28rem]">{children}</div>
-    </div>
-  );
+function shorten(name: string): string {
+  return name.length > 17 ? `${name.slice(0, 16)}…` : name;
 }
 
+/** Grafiğin ekran okuyucu karşılığı. */
 function ChartValues({ values }: { values: readonly { key: string; text: string }[] }) {
   return (
-    <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-helper text-muted">
+    <ul className="sr-only">
       {values.map((value) => (
         <li key={value.key}>{value.text}</li>
       ))}
@@ -78,8 +88,25 @@ function ChartValues({ values }: { values: readonly { key: string; text: string 
   );
 }
 
-function NoData() {
-  return <p className="text-body text-muted">Bu aralıkta kayıt yok.</p>;
+function NoData({ text }: { text: string }) {
+  return (
+    <div className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-control bg-subtle p-section text-center">
+      <Icon name="chart" className="size-8 text-field" />
+      <p className="max-w-xs text-body text-muted">{text}</p>
+    </div>
+  );
+}
+
+function Metric({ label, value, dot }: { label: string; value: string; dot: string }) {
+  return (
+    <div className="min-w-0 rounded-control bg-subtle px-4 py-3">
+      <dt className="flex items-center gap-2 text-helper text-muted">
+        <span aria-hidden="true" className={`size-2.5 rounded-full ${dot}`} />
+        {label}
+      </dt>
+      <dd className="type-display mt-1 text-title break-words text-navy tabular-nums">{value}</dd>
+    </div>
+  );
 }
 
 export function ChartsPage() {
@@ -126,7 +153,10 @@ export function ChartsPage() {
   return (
     <section className="flex min-w-0 flex-col gap-section">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <h2 className="text-heading font-semibold text-navy">Grafikler</h2>
+        <div>
+          <h2 className="type-display text-heading text-navy">Grafikler</h2>
+          <p className="mt-1 text-body text-muted">Seçili şantiyenin son 6 aylık görünümü.</p>
+        </div>
         {siteId ? (
           <div className="w-full sm:w-72">
             <ChoiceField
@@ -149,11 +179,11 @@ export function ChartsPage() {
       ) : scope.sitesLoading || scope.siteId === undefined ? (
         <Skeleton />
       ) : scope.sites.length === 0 ? (
-        <EmptyState title="Henüz şantiye yok." description="Grafik için önce şantiye ekleyin." />
+        <EmptyState icon="chart" title="Henüz şantiye yok." description="Grafik için önce şantiye ekleyin." />
       ) : (
         <>
           {scope.hasMoreSites ? (
-            <p className="text-helper text-muted">Listede ilk 20 şantiye vardır.</p>
+            <p className="text-helper text-muted">Listede ilk 100 şantiye vardır.</p>
           ) : null}
           {!matched ? (
             <Skeleton />
@@ -168,6 +198,8 @@ export function ChartsPage() {
   );
 }
 
+const STATUS_DOT = ["bg-fill-warning", "bg-accent", "bg-fill-success"] as const;
+
 // Tema değişince yeniden kurulur; renkler o anki belirteçlerden okunur.
 function Charts({ data }: { data: ChartData }) {
   const palette = useMemo(() => chartPalette(), []);
@@ -175,81 +207,149 @@ function Charts({ data }: { data: ChartData }) {
     () => !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     [],
   );
+  const motion = { isAnimationActive: animated, animationDuration: 500 };
   const tick = { fill: palette.muted, fontSize: 14 };
-  const axis = { tick, stroke: palette.line, tickLine: false };
-  const grid = <CartesianGrid vertical={false} stroke={palette.line} />;
-  const bar = { isAnimationActive: animated, animationDuration: 400, maxBarSize: 48 };
+  const axis = { tick, stroke: palette.line, tickLine: false, axisLine: false };
   const tooltip = {
-    cursor: { fill: palette.muted, fillOpacity: 0.12 },
+    cursor: { fill: palette.muted, fillOpacity: 0.1 },
     contentStyle: {
       background: palette.surface,
       border: `1px solid ${palette.line}`,
-      borderRadius: 8,
+      borderRadius: 10,
       color: palette.ink,
     },
-    labelStyle: { color: palette.ink },
+    labelStyle: { color: palette.ink, fontWeight: 600 },
     itemStyle: { color: palette.ink },
   };
-  const statusFill = [palette.warning, palette.accent, palette.success];
+  const statusFill = [palette["fill-warning"], palette.accent, palette["fill-success"]];
   const tasks = data.tasks.map((point, index) => ({ ...point, fill: statusFill[index] }));
+  const taskTotal = data.tasks.reduce((sum, point) => sum + point.count, 0);
+  const income = data.months.reduce((sum, point) => sum + point.gelir, 0);
+  const expense = data.months.reduce((sum, point) => sum + point.gider, 0);
+  const months = data.months.map((point) => ({ ...point, net: point.gelir - point.gider }));
 
   return (
-    <div className="grid min-w-0 gap-section lg:grid-cols-2">
-      <Card title="Görev durumları">
+    <div className="grid min-w-0 gap-section lg:grid-cols-5">
+      <Card
+        className="lg:col-span-2"
+        icon="tasks"
+        title="Görev durumları"
+        description="Son 6 ayda açılan görevler"
+      >
         {hasTaskData(data) ? (
           <>
-            <ChartScroll>
+            <div className="relative mx-auto size-52">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={tasks}>
-                  {grid}
-                  <XAxis dataKey="label" {...axis} />
-                  <YAxis allowDecimals={false} width={48} {...axis} />
+                <PieChart>
                   <Tooltip formatter={(value) => formatTrNumber(Number(value))} {...tooltip} />
-                  <Bar dataKey="count" name="Görev" radius={[4, 4, 0, 0]} {...bar} />
-                </BarChart>
+                  <Pie
+                    data={tasks.filter((point) => point.count > 0)}
+                    dataKey="count"
+                    nameKey="label"
+                    innerRadius="72%"
+                    outerRadius="100%"
+                    startAngle={90}
+                    endAngle={-270}
+                    paddingAngle={2}
+                    cornerRadius={6}
+                    stroke="none"
+                    {...motion}
+                  />
+                </PieChart>
               </ResponsiveContainer>
-            </ChartScroll>
-            <ChartValues
-              values={data.tasks.map((point) => ({
-                key: point.label,
-                text: `${point.label}: ${formatTrNumber(point.count)}`,
-              }))}
-            />
+              <p className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                <span className="type-display text-metric text-navy tabular-nums">
+                  {formatTrNumber(taskTotal)}
+                </span>
+                <span className="text-helper text-muted">görev</span>
+              </p>
+            </div>
+            <ul className="mt-6 flex flex-col gap-4">
+              {data.tasks.map((point, index) => {
+                const share = Math.round((point.count / taskTotal) * 100);
+                return (
+                  <li key={point.label}>
+                    <p className="flex items-baseline justify-between gap-3 text-body">
+                      <span>{point.label}</span>
+                      <span className="tabular-nums">
+                        <span className="font-semibold">{formatTrNumber(point.count)}</span>
+                        <span className="ml-2 text-helper text-muted">%{share}</span>
+                      </span>
+                    </p>
+                    <span
+                      aria-hidden="true"
+                      className="mt-1.5 block h-2 overflow-hidden rounded-full bg-line"
+                    >
+                      <span
+                        className={`bar-grow block h-full rounded-full ${STATUS_DOT[index]}`}
+                        style={{ width: `${share}%` }}
+                      />
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
             {data.tasksTruncated ? (
-              <p className="mt-2 text-helper text-muted">Grafik ilk 1000 görevi sayar.</p>
+              <p className="mt-4 text-helper text-muted">Grafik ilk 1000 görevi sayar.</p>
             ) : null}
           </>
         ) : (
-          <NoData />
+          <NoData text="Bu aralıkta görev yok. Görev açılınca dağılımı burada görünür." />
         )}
       </Card>
-      <Card title="Stoktaki malzeme">
+      <Card
+        className="lg:col-span-3"
+        icon="layers"
+        title="Stoktaki malzeme"
+        description="Miktarlar her malzemenin kendi birimiyledir"
+      >
         {data.stock.length > 0 ? (
           <>
-            <ChartScroll>
+            <div style={{ height: Math.max(data.stock.length * 44, 320) }}>
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data.stock}>
-                  {grid}
-                  <XAxis
+                <BarChart
+                  data={data.stock}
+                  layout="vertical"
+                  margin={{ top: 0, right: 64, bottom: 0, left: 0 }}
+                >
+                  <defs>
+                    <linearGradient id="stok-dolgu" x1="0" x2="1" y1="0" y2="0">
+                      <stop offset="0%" stopColor={palette.accent} />
+                      <stop offset="100%" stopColor={palette.spark} />
+                    </linearGradient>
+                  </defs>
+                  <XAxis type="number" hide />
+                  <YAxis
+                    type="category"
                     dataKey="name"
-                    interval={0}
-                    angle={data.stock.length > 4 ? -35 : 0}
-                    textAnchor={data.stock.length > 4 ? "end" : "middle"}
-                    height={data.stock.length > 4 ? 88 : 32}
+                    width={148}
+                    tickFormatter={(value) => shorten(String(value))}
                     {...axis}
+                    tick={{ ...tick, fill: palette.ink }}
                   />
-                  <YAxis width={56} {...axis} />
                   <Tooltip formatter={(value) => formatTrNumber(Number(value))} {...tooltip} />
                   <Bar
                     dataKey="quantity"
                     name="Miktar"
-                    fill={palette.accent}
-                    radius={[4, 4, 0, 0]}
-                    {...bar}
-                  />
+                    fill="url(#stok-dolgu)"
+                    radius={6}
+                    barSize={18}
+                    minPointSize={4}
+                    background={{ fill: palette.line, fillOpacity: 0.5, radius: 6 }}
+                    {...motion}
+                  >
+                    <LabelList
+                      dataKey="quantity"
+                      position="right"
+                      fill={palette.ink}
+                      fontSize={14}
+                      fontWeight={600}
+                      formatter={(value) => formatTrNumber(Number(value))}
+                    />
+                  </Bar>
                 </BarChart>
               </ResponsiveContainer>
-            </ChartScroll>
+            </div>
             <ChartValues
               values={data.stock.map((point, index) => ({
                 key: `${point.name}-${index}`,
@@ -257,51 +357,75 @@ function Charts({ data }: { data: ChartData }) {
               }))}
             />
             {data.stockTruncated ? (
-              <p className="mt-2 text-helper text-muted">
+              <p className="mt-4 text-helper text-muted">
                 Grafikte miktarı en yüksek 20 malzeme vardır.
               </p>
             ) : null}
           </>
         ) : (
-          <NoData />
+          <NoData text="Stokta malzeme yok. Stok girişi yazılınca burada görünür." />
         )}
       </Card>
       <Card
-        className="lg:col-span-2"
+        className="lg:col-span-5"
+        icon="wallet"
         title="Son 6 ay gelir-gider"
         description={`${formatTrDate(data.startDate)} – ${formatTrDate(data.endDate)}`}
       >
         {hasFinanceData(data) ? (
           <>
-            <ChartScroll>
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data.months}>
-                  {grid}
-                  <XAxis dataKey="label" {...axis} />
-                  <YAxis
-                    width={88}
-                    tickFormatter={(value) => formatTrNumber(Number(value))}
-                    {...axis}
-                  />
-                  <Tooltip formatter={(value) => formatTrMoney(Number(value))} {...tooltip} />
-                  <Legend />
-                  <Bar
-                    dataKey="gelir"
-                    name="Gelir"
-                    fill={palette.success}
-                    radius={[4, 4, 0, 0]}
-                    {...bar}
-                  />
-                  <Bar
-                    dataKey="gider"
-                    name="Gider"
-                    fill={palette.danger}
-                    radius={[4, 4, 0, 0]}
-                    {...bar}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </ChartScroll>
+            <dl className="mb-6 grid gap-3 sm:grid-cols-3">
+              <Metric label="Gelir" value={formatTrMoney(income)} dot="bg-accent" />
+              <Metric label="Gider" value={formatTrMoney(expense)} dot="bg-navy" />
+              <Metric label="Net" value={formatTrMoney(income - expense)} dot="bg-fill-success" />
+            </dl>
+            <div className="max-w-full min-w-0 overflow-x-auto">
+              <div className="h-80 min-w-[36rem]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <ComposedChart data={months} barGap={6}>
+                    <defs>
+                      <linearGradient id="gelir-dolgu" x1="0" x2="0" y1="0" y2="1">
+                        <stop offset="0%" stopColor={palette.spark} />
+                        <stop offset="100%" stopColor={palette.accent} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid vertical={false} stroke={palette.line} strokeDasharray="4 4" />
+                    <XAxis dataKey="label" {...axis} />
+                    <YAxis
+                      width={88}
+                      tickFormatter={(value) => formatTrNumber(Number(value))}
+                      {...axis}
+                    />
+                    <Tooltip formatter={(value) => formatTrMoney(Number(value))} {...tooltip} />
+                    <Bar
+                      dataKey="gelir"
+                      name="Gelir"
+                      fill="url(#gelir-dolgu)"
+                      radius={[6, 6, 0, 0]}
+                      maxBarSize={36}
+                      {...motion}
+                    />
+                    <Bar
+                      dataKey="gider"
+                      name="Gider"
+                      fill={palette.navy}
+                      radius={[6, 6, 0, 0]}
+                      maxBarSize={36}
+                      {...motion}
+                    />
+                    <Line
+                      dataKey="net"
+                      name="Net"
+                      type="linear"
+                      stroke={palette["fill-success"]}
+                      strokeWidth={2.5}
+                      dot={{ r: 4, fill: palette.surface, strokeWidth: 2.5 }}
+                      {...motion}
+                    />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
             <ChartValues
               values={data.months.map((point) => ({
                 key: point.label,
@@ -309,11 +433,11 @@ function Charts({ data }: { data: ChartData }) {
               }))}
             />
             {data.financeTruncated ? (
-              <p className="mt-2 text-helper text-muted">Grafik ilk 1000 kaydı toplar.</p>
+              <p className="mt-4 text-helper text-muted">Grafik ilk 1000 kaydı toplar.</p>
             ) : null}
           </>
         ) : (
-          <NoData />
+          <NoData text="Bu aralıkta gelir veya gider yok. Kayıt eklenince burada görünür." />
         )}
       </Card>
     </div>

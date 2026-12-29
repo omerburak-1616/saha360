@@ -2,13 +2,14 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { Alert } from "../../components/ui/Alert.tsx";
+import { Badge } from "../../components/ui/Badge.tsx";
 import { Button } from "../../components/ui/Button.tsx";
 import { Card } from "../../components/ui/Card.tsx";
 import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
 import { DataTable } from "../../components/ui/DataTable.tsx";
 import type { DataTableColumn } from "../../components/ui/DataTable.tsx";
 import { EmptyState } from "../../components/ui/EmptyState.tsx";
-import { FilterBar } from "../../components/ui/FilterBar.tsx";
+import { FilterBar, ScopeNote } from "../../components/ui/FilterBar.tsx";
 import { ListPager } from "../../components/ui/ListPager.tsx";
 import { PageHeader } from "../../components/ui/PageHeader.tsx";
 import { Skeleton } from "../../components/ui/Skeleton.tsx";
@@ -46,16 +47,16 @@ type MovementLoad = {
 };
 
 const columns: readonly DataTableColumn<StockMovementListRow>[] = [
-  { key: "date", header: "Tarih", cell: (row) => formatTrDate(row.createdAt) },
+  {
+    key: "name",
+    header: "Malzeme",
+    kind: "primary",
+    cell: (row) => <span className="font-semibold">{row.materialName}</span>,
+  },
   {
     key: "direction",
     header: "Hareket",
     cell: (row) => <DirectionBadge direction={row.direction} />,
-  },
-  {
-    key: "name",
-    header: "Malzeme",
-    cell: (row) => <span className="font-semibold">{row.materialName}</span>,
   },
   {
     key: "amount",
@@ -72,25 +73,9 @@ const columns: readonly DataTableColumn<StockMovementListRow>[] = [
       </span>
     ),
   },
+  { key: "date", header: "Tarih", cell: (row) => formatTrDate(row.createdAt) },
   { key: "site", header: "Şantiye", cell: (row) => row.siteName },
   { key: "note", header: "Açıklama", wrap: true, cell: (row) => row.note || "—" },
-];
-
-const cardColumns: readonly DataTableColumn<MaterialChoice>[] = [
-  {
-    key: "name",
-    header: "Malzeme",
-    cell: (row) => <span className="font-semibold">{row.name}</span>,
-  },
-  { key: "unit", header: "Birim", cell: (row) => row.unit },
-  {
-    key: "quantity",
-    header: "Mevcut miktar",
-    align: "right",
-    cell: (row) => (
-      <span className="font-semibold tabular-nums">{formatAmount(row.quantity, row.unit)}</span>
-    ),
-  },
 ];
 
 export function StockMovementList({ siteScope, canWrite }: StockMovementListProps) {
@@ -278,6 +263,7 @@ export function StockMovementList({ siteScope, canWrite }: StockMovementListProp
   return (
     <div className="flex flex-col gap-section">
       <PageHeader
+        icon="layers"
         title="Stok hareketleri"
         description="Mevcut miktarlar ile giriş ve çıkış hareketleri."
       />
@@ -288,6 +274,7 @@ export function StockMovementList({ siteScope, canWrite }: StockMovementListProp
         <Skeleton />
       ) : siteScope === "member" && scope.sites.length === 0 ? (
         <EmptyState
+          icon="layers"
           title="Bağlı şantiye yok."
           description="Stok hareketi, bağlı olduğunuz şantiyede burada görünür."
         />
@@ -316,12 +303,10 @@ export function StockMovementList({ siteScope, canWrite }: StockMovementListProp
               </ChoiceField>
             </FilterBar>
           ) : siteName ? (
-            <p className="text-body text-muted">
-              Şantiye: <span className="font-semibold text-ink">{siteName}</span>
-            </p>
+            <ScopeNote name={siteName} />
           ) : null}
           {scope.hasMoreSites ? (
-            <p className="text-helper text-muted">Listede ilk 20 şantiye vardır.</p>
+            <p className="text-helper text-muted">Listede ilk 100 şantiye vardır.</p>
           ) : null}
           {canWrite && !siteId && scope.sites.length > 0 ? (
             <Alert tone="info">
@@ -336,6 +321,7 @@ export function StockMovementList({ siteScope, canWrite }: StockMovementListProp
               <Alert>{materialChoices.error}</Alert>
             ) : materialChoices.rows.length === 0 ? (
               <EmptyState
+                icon="layers"
                 title="Malzeme kartı yok."
                 description="Stok girişi için önce malzeme kartı ekleyin."
                 action={
@@ -351,20 +337,22 @@ export function StockMovementList({ siteScope, canWrite }: StockMovementListProp
               />
             ) : (
               <>
-                <section className="flex flex-col gap-3">
-                  <h2 className="text-title font-semibold text-navy">Mevcut stok</h2>
-                  <DataTable
-                    caption="Mevcut stok"
-                    columns={cardColumns}
-                    rows={materialChoices.rows}
-                    getRowKey={(row) => row.id}
-                  />
+                <Card
+                  title="Mevcut stok"
+                  description="Seçili şantiyedeki güncel miktarlar"
+                  icon="layers"
+                >
+                  <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    {materialChoices.rows.map((card) => (
+                      <StockTile key={card.id} card={card} />
+                    ))}
+                  </ul>
                   {materialChoices.hasMore ? (
-                    <p className="text-helper text-muted">Malzeme listesinde ilk 20 kart vardır.</p>
+                    <p className="mt-4 text-helper text-muted">Malzeme listesinde ilk 100 kart vardır.</p>
                   ) : null}
-                </section>
+                </Card>
                 <div className="grid items-start gap-section lg:grid-cols-2">
-                  <Card title="Stok girişi" description="Şantiyeye gelen malzemeyi yazın.">
+                  <Card icon="arrowDown" title="Stok girişi" description="Şantiyeye gelen malzemeyi yazın.">
                     <form noValidate className="form-grid" onSubmit={onSubmit}>
                       {formError ? <Alert>{formError}</Alert> : null}
                       <ChoiceField
@@ -407,6 +395,7 @@ export function StockMovementList({ siteScope, canWrite }: StockMovementListProp
                     </form>
                   </Card>
                   <Card
+                    icon="pencil"
                     title="Düzeltme hareketi"
                     description="Yanlış hareket silinmez. Fark, yeni giriş veya çıkış olarak yazılır."
                   >
@@ -468,21 +457,20 @@ export function StockMovementList({ siteScope, canWrite }: StockMovementListProp
               </>
             )
           ) : null}
-          <section className="flex flex-col gap-3">
-            <h2 className="text-title font-semibold text-navy">Hareket geçmişi</h2>
-            {loading ? (
+          {loading ? (
               <Skeleton />
             ) : error ? (
               <Alert>{error}</Alert>
             ) : rows.length === 0 ? (
               <EmptyState
+                icon="layers"
                 title={siteId ? "Bu şantiyede stok hareketi yok." : "Henüz stok hareketi yok."}
                 description="Onaylanan talep çıkış, stok girişi ise artış olarak burada görünür."
               />
             ) : (
               <>
                 <DataTable
-                  caption="Stok hareketleri"
+                  caption="Hareket geçmişi"
                   columns={columns}
                   rows={rows}
                   getRowKey={(row) => row.id}
@@ -497,9 +485,27 @@ export function StockMovementList({ siteScope, canWrite }: StockMovementListProp
                 ) : null}
               </>
             )}
-          </section>
         </>
       )}
     </div>
+  );
+}
+
+function StockTile({ card }: { card: MaterialChoice }) {
+  const empty = card.quantity <= 0;
+  return (
+    <li
+      className={`flex min-w-0 flex-col justify-between gap-3 rounded-control border p-card ${
+        empty ? "border-danger/30 bg-danger/5" : "border-line bg-subtle"
+      }`}
+    >
+      <p className="text-helper font-semibold break-words text-muted">{card.name}</p>
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <p className="type-display text-[1.375rem] leading-7 text-navy tabular-nums">
+          {formatAmount(card.quantity, card.unit)}
+        </p>
+        {empty ? <Badge tone="danger">Tükendi</Badge> : null}
+      </div>
+    </li>
   );
 }

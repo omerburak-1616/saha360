@@ -28,8 +28,8 @@ export function ResetPasswordPage() {
   if (!recovery) {
     return (
       <AuthLayout>
-          <h1 className="mb-6 text-heading font-semibold text-navy">Hesabınıza erişin</h1>
-          <Card title="Yeni parola">
+          <h1 className="type-display mb-6 text-heading text-navy">Hesabınıza erişin</h1>
+          <Card icon="lock" title="Yeni parola">
             <p className="text-body">
               Parola sıfırlama bağlantısı geçersiz. Giriş sayfasından yeni bağlantı
               isteyin.
@@ -65,8 +65,8 @@ export function ResetPasswordPage() {
 
   return (
     <AuthLayout>
-        <h1 className="mb-6 text-heading font-semibold text-navy">Hesabınıza erişin</h1>
-        <Card title="Yeni parola">
+        <h1 className="type-display mb-6 text-heading text-navy">Hesabınıza erişin</h1>
+        <Card icon="lock" title="Yeni parola">
           <form className="flex flex-col gap-6" noValidate onSubmit={onSubmit}>
             <TextField
               id="yeni-parola"

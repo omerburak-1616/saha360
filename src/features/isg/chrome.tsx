@@ -2,25 +2,30 @@ import type { ReactNode } from "react";
 import { NavLink, useSearchParams } from "react-router-dom";
 import { Skeleton } from "../../components/ui/Skeleton.tsx";
 import { PageHeader } from "../../components/ui/PageHeader.tsx";
-import { FilterBar } from "../../components/ui/FilterBar.tsx";
+import { FilterBar, ScopeNote } from "../../components/ui/FilterBar.tsx";
 import { Alert } from "../../components/ui/Alert.tsx";
 import { Button } from "../../components/ui/Button.tsx";
 import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
 import { EmptyState } from "../../components/ui/EmptyState.tsx";
 import { Icon } from "../../components/ui/Icon.tsx";
+import type { IconName } from "../../components/ui/Icon.tsx";
 import { ListPager } from "../../components/ui/ListPager.tsx";
+import { StatusSummary } from "../../components/ui/StatusSummary.tsx";
+import type { StatusSegment } from "../../components/ui/StatusSummary.tsx";
 import { Toast } from "../../components/ui/Toast.tsx";
 import type { UserRole } from "../../types/database.ts";
 import type { SiteScope, SiteScopeMode } from "../sites/useSiteScope.ts";
 import { isgPath } from "./api.ts";
 import { ISG_DISCLAIMER } from "./useIsgFilter.ts";
 
-const SECTIONS = [
-  { key: "checklists", label: "Kontrol listesi" },
-  { key: "hazards", label: "Tehlike" },
-  { key: "incidents", label: "Olay" },
-  { key: "actions", label: "Düzeltici iş" },
-] as const;
+type SectionKey = "checklists" | "hazards" | "incidents" | "actions";
+
+const SECTIONS: readonly { key: SectionKey; label: string; icon: IconName }[] = [
+  { key: "checklists", label: "Kontrol listesi", icon: "clipboard" },
+  { key: "hazards", label: "Tehlike", icon: "alert" },
+  { key: "incidents", label: "Olay", icon: "file" },
+  { key: "actions", label: "Düzeltici iş", icon: "check" },
+];
 
 export function IsgDisclaimer() {
   return (
@@ -36,7 +41,7 @@ export function IsgSectionNav({ role }: { role: UserRole }) {
   const site = params.get("santiye");
   const paths = isgPath(role);
   return (
-    <nav aria-label="İş güvenliği bölümleri" className="grid grid-cols-2 gap-1 rounded-card border border-line bg-surface p-1 sm:flex">
+    <nav aria-label="İş güvenliği bölümleri" className="grid grid-cols-2 gap-1 rounded-card border border-line bg-surface p-1.5 shadow-card sm:grid-cols-4">
       {SECTIONS.map((section) => {
         const path = paths[section.key];
         const to = site ? `${path}?santiye=${encodeURIComponent(site)}` : path;
@@ -46,11 +51,12 @@ export function IsgSectionNav({ role }: { role: UserRole }) {
             to={to}
             className={({ isActive }) =>
               [
-                "flex min-h-11 items-center justify-center rounded-card px-4 text-center text-helper font-semibold transition-colors duration-150",
-                isActive ? "bg-accent-soft text-accent" : "text-muted hover:bg-canvas hover:text-ink",
+                "flex min-h-11 items-center justify-center gap-2 rounded-control px-3 text-center text-helper font-semibold transition-colors duration-150",
+                isActive ? "bg-accent text-on-accent" : "text-muted hover:bg-subtle hover:text-ink",
               ].join(" ")
             }
           >
+            <Icon name={section.icon} className="size-4" />
             {section.label}
           </NavLink>
         );
@@ -61,6 +67,8 @@ export function IsgSectionNav({ role }: { role: UserRole }) {
 
 type IsgListShellProps = {
   title: string;
+  description: string;
+  segments: readonly StatusSegment[];
   role: UserRole;
   siteScope: SiteScopeMode;
   scope: SiteScope;
@@ -90,6 +98,8 @@ type IsgListShellProps = {
 
 export function IsgListShell({
   title,
+  description,
+  segments,
   role,
   siteScope,
   scope,
@@ -121,7 +131,7 @@ export function IsgListShell({
 
   return (
     <div className="flex flex-col gap-section">
-      <PageHeader title={title}>
+      <PageHeader icon="shield" title={title} description={description}>
         {newPath ? (
           <Button icon="plus" className="w-full sm:w-auto" onClick={onNew}>
             {newLabel}
@@ -143,6 +153,7 @@ export function IsgListShell({
         <Skeleton />
       ) : siteScope === "member" && scope.sites.length === 0 ? (
         <EmptyState
+          icon="shield"
           title="Bağlı şantiye yok."
           description="Kayıt, bağlı olduğunuz şantiyede burada görünür."
         />
@@ -164,9 +175,7 @@ export function IsgListShell({
                 ))}
               </ChoiceField>
             ) : scope.siteName ? (
-              <p className="text-body text-muted">
-              Şantiye: <span className="font-semibold text-ink">{scope.siteName}</span>
-            </p>
+              <ScopeNote name={scope.siteName} />
             ) : null}
             <ChoiceField
               id={statusId}
@@ -183,7 +192,7 @@ export function IsgListShell({
             </ChoiceField>
           </FilterBar>
           {scope.hasMoreSites ? (
-            <p className="text-helper text-muted">Listede ilk 20 şantiye vardır.</p>
+            <p className="text-helper text-muted">Listede ilk 100 şantiye vardır.</p>
           ) : null}
           {loading ? (
             <Skeleton />
@@ -191,6 +200,7 @@ export function IsgListShell({
             <Alert>{error}</Alert>
           ) : empty ? (
             <EmptyState
+              icon="shield"
               title={
                 status !== ""
                   ? "Bu filtrede kayıt yok."
@@ -209,6 +219,7 @@ export function IsgListShell({
             />
           ) : (
             <>
+              <StatusSummary title="Durum dağılımı" segments={segments} />
               {children}
               {page > 0 || hasMore ? (
                 <ListPager

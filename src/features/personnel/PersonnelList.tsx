@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Skeleton } from "../../components/ui/Skeleton.tsx";
 import { PageHeader } from "../../components/ui/PageHeader.tsx";
-import { FilterBar } from "../../components/ui/FilterBar.tsx";
+import { FilterBar, ScopeNote } from "../../components/ui/FilterBar.tsx";
 import { Alert } from "../../components/ui/Alert.tsx";
+import { Person } from "../../components/ui/Avatar.tsx";
 import { Badge } from "../../components/ui/Badge.tsx";
 import { Button } from "../../components/ui/Button.tsx";
 import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
@@ -19,6 +20,7 @@ import type { PersonnelRow } from "./api.ts";
 
 type PersonnelListProps = {
   canManage: boolean;
+  canInvite?: boolean;
   siteScope: SiteScopeMode;
 };
 
@@ -30,7 +32,9 @@ type PersonnelLoad = {
   error: string | null;
 };
 
-export function PersonnelList({ canManage, siteScope }: PersonnelListProps) {
+export function PersonnelList({ canManage, canInvite = false, siteScope }: PersonnelListProps) {
+  const invite = canManage || canInvite;
+  const newPath = siteScope === "admin" ? "/admin/personel/yeni" : "/sef/personel/yeni";
   const navigate = useNavigate();
   const location = useLocation();
   const scope = useSiteScope(siteScope);
@@ -86,7 +90,16 @@ export function PersonnelList({ canManage, siteScope }: PersonnelListProps) {
 
   const columns = useMemo<readonly DataTableColumn<PersonnelRow>[]>(() => {
     const base: DataTableColumn<PersonnelRow>[] = [
-      { key: "name", header: "Ad", cell: (row) => <span className="font-semibold">{row.fullName}</span> },
+      {
+        key: "name",
+        header: "Ad soyad",
+        kind: "primary",
+        cell: (row) => (
+          <span className="font-semibold">
+            <Person name={row.fullName} />
+          </span>
+        ),
+      },
       { key: "role", header: "Rol", cell: (row) => ROLE_LABEL[row.role] },
       {
         key: "active",
@@ -107,6 +120,7 @@ export function PersonnelList({ canManage, siteScope }: PersonnelListProps) {
       {
         key: "action",
         header: "İşlem",
+        kind: "actions",
         cell: (row) => (
           <Button
             size="sm"
@@ -126,10 +140,10 @@ export function PersonnelList({ canManage, siteScope }: PersonnelListProps) {
 
   return (
     <div className="flex flex-col gap-section">
-      <PageHeader title="Personel" description="Hesaplar, roller ve bağlı şantiyeler.">
-        {canManage ? (
-          <Button icon="plus" className="w-full sm:w-auto" onClick={() => navigate("/admin/personel/yeni")}>
-            Hesap bağla
+      <PageHeader icon="users" title="Personel" description="Hesaplar, roller ve bağlı şantiyeler.">
+        {invite ? (
+          <Button icon="plus" className="w-full sm:w-auto" onClick={() => navigate(newPath)}>
+            {canManage ? "Davet gönder" : "Çalışan davet et"}
           </Button>
         ) : null}
       </PageHeader>
@@ -146,6 +160,7 @@ export function PersonnelList({ canManage, siteScope }: PersonnelListProps) {
         <Skeleton />
       ) : siteScope === "member" && scope.sites.length === 0 ? (
         <EmptyState
+          icon="users"
           title="Bağlı şantiye yok."
           description="Personel, admin şantiyeye bağlayınca burada görünür."
         />
@@ -168,12 +183,10 @@ export function PersonnelList({ canManage, siteScope }: PersonnelListProps) {
               </ChoiceField>
             </FilterBar>
           ) : scope.siteName ? (
-            <p className="text-body text-muted">
-              Şantiye: <span className="font-semibold text-ink">{scope.siteName}</span>
-            </p>
+            <ScopeNote name={scope.siteName} />
           ) : null}
           {scope.hasMoreSites ? (
-            <p className="text-helper text-muted">Listede ilk 20 şantiye vardır.</p>
+            <p className="text-helper text-muted">Listede ilk 100 şantiye vardır.</p>
           ) : null}
           {loading ? (
             <Skeleton />
@@ -181,16 +194,17 @@ export function PersonnelList({ canManage, siteScope }: PersonnelListProps) {
             <Alert>{error}</Alert>
           ) : rows.length === 0 ? (
             <EmptyState
+              icon="users"
               title="Henüz personel yok."
               description={
-                canManage
-                  ? "Panelde açılmış hesabın kimliğini bağlayın."
+                invite
+                  ? "E-posta ile davet gönderin. Alıcı kendi parolasını belirler."
                   : "Bu şantiyeye bağlı personel burada görünür."
               }
               action={
-                canManage ? (
-                <Button icon="plus" onClick={() => navigate("/admin/personel/yeni")}>
-                  Hesap bağla
+                invite ? (
+                <Button icon="plus" onClick={() => navigate(newPath)}>
+                  {canManage ? "Davet gönder" : "Çalışan davet et"}
                 </Button>
                 ) : undefined
               }

@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { Person } from "../../components/ui/Avatar.tsx";
 import { Badge } from "../../components/ui/Badge.tsx";
 import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
 import { DataTable } from "../../components/ui/DataTable.tsx";
 import type { DataTableColumn } from "../../components/ui/DataTable.tsx";
-import { formatTrDate } from "../../lib/format.ts";
+import { DueDate } from "../../components/ui/DueDate.tsx";
 import type { IsgActionStatus } from "../../types/database.ts";
 import { useSession } from "../auth/session-state.ts";
 import { useSiteScope } from "../sites/useSiteScope.ts";
@@ -64,7 +65,7 @@ export function ActionList({ siteScope }: ActionListProps) {
     !(siteScope === "member" && scope.siteId === null) &&
     profile !== null;
   const queryKey = listActive
-    ? `${scope.siteId ?? ""}|${filter.status}|${scope.page}|${reload}`
+    ? `${scope.siteId ?? ""}|${filter.status}|${scope.page}|${reload}|${profile?.role === "calisan" ? profile.id : ""}`
     : "";
   const matched = load !== null && load.key === queryKey ? load : null;
   const loading = listActive && matched === null;
@@ -82,7 +83,12 @@ export function ActionList({ siteScope }: ActionListProps) {
     const status = filter.status === "" ? null : (filter.status as IsgActionStatus);
     const key = queryKey;
     let cancelled = false;
-    void listActions({ siteId, status, page })
+    void listActions({
+      siteId,
+      status,
+      page,
+      assigneeId: profile?.role === "calisan" ? profile.id : null,
+    })
       .then((result) => {
         if (!cancelled) {
           setLoad({ key, rows: result.rows, hasMore: result.hasMore, error: null });
@@ -101,7 +107,7 @@ export function ActionList({ siteScope }: ActionListProps) {
     return () => {
       cancelled = true;
     };
-  }, [filter.status, listActive, queryKey, scope.page, scope.siteId]);
+  }, [filter.status, listActive, profile?.id, profile?.role, queryKey, scope.page, scope.siteId]);
 
   async function onStatus(row: ActionListRow, status: IsgActionStatus) {
     if (!profile) {
@@ -126,11 +132,21 @@ export function ActionList({ siteScope }: ActionListProps) {
   }
 
   const columns: readonly DataTableColumn<ActionListRow>[] = [
+    {
+      key: "title",
+      header: "İş",
+      wrap: true,
+      kind: "primary",
+      cell: (row) => (
+        <>
+          <span className="block font-semibold">{row.title}</span>
+          <span className="mt-0.5 block text-helper text-muted">{row.sourceLabel}</span>
+        </>
+      ),
+    },
+    { key: "assignee", header: "Atanan", cell: (row) => <Person name={row.assigneeName} /> },
+    { key: "due", header: "Son tarih", cell: (row) => <DueDate value={row.dueDate} done={row.status === "tamamlandi"} /> },
     { key: "site", header: "Şantiye", cell: (row) => row.siteName },
-    { key: "title", header: "Başlık", wrap: true, cell: (row) => <span className="font-semibold">{row.title}</span> },
-    { key: "source", header: "İlişki", wrap: true, cell: (row) => row.sourceLabel },
-    { key: "assignee", header: "Atanan", cell: (row) => row.assigneeName },
-    { key: "due", header: "Son tarih", cell: (row) => formatTrDate(row.dueDate) },
     {
       key: "status",
       header: "Durum",
@@ -140,10 +156,10 @@ export function ActionList({ siteScope }: ActionListProps) {
           return <Badge tone={STATUS_TONE[row.status]}>{ACTION_STATUS_LABEL[row.status]}</Badge>;
         }
         return (
-          <div className="flex flex-col gap-2 sm:min-w-40">
-            <Badge tone={STATUS_TONE[row.status]}>{ACTION_STATUS_LABEL[row.status]}</Badge>
-            <ChoiceField
-            hideLabel id={`is-durum-${row.id}`}
+          <ChoiceField
+            hideLabel
+            tone={STATUS_TONE[row.status]}
+            id={`is-durum-${row.id}`}
             label="İş durumu"
             value={row.status}
             disabled={pendingId !== null}
@@ -159,7 +175,6 @@ export function ActionList({ siteScope }: ActionListProps) {
               </option>
             ))}
           </ChoiceField>
-          </div>
         );
       },
     },
@@ -170,6 +185,12 @@ export function ActionList({ siteScope }: ActionListProps) {
   return (
     <IsgListShell
       title="Düzeltici iş"
+      description="Tehlike ve olaylardan doğan işler, sorumlular ve son tarihler."
+      segments={STATUS_OPTIONS.map((option) => ({
+        label: option.label,
+        tone: STATUS_TONE[option.value],
+        count: rows.filter((row) => row.status === option.value).length,
+      }))}
       role={profile?.role ?? "calisan"}
       siteScope={siteScope}
       scope={scope}

@@ -146,8 +146,7 @@ export function ChecklistList({ siteScope }: ChecklistListProps) {
   }
 
   const columns: DataTableColumn<ChecklistListRow>[] = [
-    { key: "site", header: "Şantiye", cell: (row) => row.siteName },
-    { key: "title", header: "Başlık", wrap: true, cell: (row) => <span className="font-semibold">{row.title}</span> },
+    { key: "title", header: "Başlık", wrap: true, kind: "primary", cell: (row) => <span className="font-semibold">{row.title}</span> },
     {
       key: "items",
       header: "Maddeler",
@@ -156,7 +155,15 @@ export function ChecklistList({ siteScope }: ChecklistListProps) {
         row.items.length === 0 ? (
           "—"
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="flex flex-col gap-2 sm:min-w-72">
+            <li aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-line">
+              <span
+                className="bar-grow block h-full rounded-full bg-fill-success"
+                style={{
+                  width: `${(row.items.filter((item) => item.isDone).length / row.items.length) * 100}%`,
+                }}
+              />
+            </li>
             {row.items.map((item) => (
               <li key={item.id} className="flex flex-wrap items-center justify-between gap-2">
                 <span>{item.label}</span>
@@ -180,15 +187,16 @@ export function ChecklistList({ siteScope }: ChecklistListProps) {
           </ul>
         ),
     },
+    { key: "site", header: "Şantiye", cell: (row) => row.siteName },
     {
       key: "status",
       header: "Durum",
       cell: (row) =>
         manage ? (
-          <div className="flex flex-col gap-2 sm:min-w-40">
-            <Badge tone={STATUS_TONE[row.status]}>{CHECKLIST_STATUS_LABEL[row.status]}</Badge>
-            <ChoiceField
-            hideLabel id={`liste-durum-${row.id}`}
+          <ChoiceField
+            hideLabel
+            tone={STATUS_TONE[row.status]}
+            id={`liste-durum-${row.id}`}
             label="Liste durumu"
             value={row.status}
             disabled={pendingId !== null}
@@ -202,7 +210,6 @@ export function ChecklistList({ siteScope }: ChecklistListProps) {
             <option value="acik">{CHECKLIST_STATUS_LABEL.acik}</option>
             <option value="tamamlandi">{CHECKLIST_STATUS_LABEL.tamamlandi}</option>
           </ChoiceField>
-          </div>
         ) : (
           <Badge tone={STATUS_TONE[row.status]}>{CHECKLIST_STATUS_LABEL[row.status]}</Badge>
         ),
@@ -213,6 +220,7 @@ export function ChecklistList({ siteScope }: ChecklistListProps) {
     columns.push({
       key: "action",
       header: "İşlem",
+      kind: "actions",
       cell: (row) => (
         <div className="flex flex-wrap gap-2 sm:flex-nowrap">
           <Button size="sm" icon="pencil" variant="secondary" onClick={() => navigate(`${editBase}/${row.id}`)}>
@@ -236,6 +244,12 @@ export function ChecklistList({ siteScope }: ChecklistListProps) {
   return (
     <IsgListShell
       title="Kontrol listesi"
+      description="Saha kontrol listeleri ve maddelerin durumu."
+      segments={STATUS_OPTIONS.map((option) => ({
+        label: option.label,
+        tone: STATUS_TONE[option.value],
+        count: rows.filter((row) => row.status === option.value).length,
+      }))}
       role={profile?.role ?? "calisan"}
       siteScope={siteScope}
       scope={scope}

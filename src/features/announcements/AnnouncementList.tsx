@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Skeleton } from "../../components/ui/Skeleton.tsx";
 import { PageHeader } from "../../components/ui/PageHeader.tsx";
-import { FilterBar } from "../../components/ui/FilterBar.tsx";
+import { FilterBar, ScopeNote } from "../../components/ui/FilterBar.tsx";
 import { Alert } from "../../components/ui/Alert.tsx";
 import { Button } from "../../components/ui/Button.tsx";
 import { RowConfirm } from "../../components/ui/RowConfirm.tsx";
@@ -120,15 +120,26 @@ export function AnnouncementList({
   }
 
   const columns: DataTableColumn<AnnouncementListRow>[] = [
+    {
+      key: "title",
+      header: "Duyuru",
+      wrap: true,
+      kind: "primary",
+      cell: (row) => (
+        <>
+          <span className="block font-semibold">{row.title}</span>
+          <span className="mt-1 block max-w-prose whitespace-pre-line text-muted">{row.body}</span>
+        </>
+      ),
+    },
     { key: "site", header: "Şantiye", cell: (row) => row.siteName },
-    { key: "title", header: "Başlık", cell: (row) => <span className="font-semibold">{row.title}</span> },
-    { key: "body", header: "Metin", wrap: true, cell: (row) => row.body },
     { key: "date", header: "Tarih", cell: (row) => formatTrDate(row.createdAt) },
   ];
   if (canWrite) {
     columns.push({
       key: "action",
       header: "İşlem",
+      kind: "actions",
       cell: (row) => (
         <div className="flex flex-wrap gap-2 sm:flex-nowrap">
           <Button size="sm" icon="pencil" variant="secondary" onClick={() => navigate(`${editBase}/${row.id}`)}>
@@ -152,7 +163,7 @@ export function AnnouncementList({
 
   return (
     <div className="flex flex-col gap-section">
-      <PageHeader title="Duyurular" description="Şantiyelere yazılan duyurular.">
+      <PageHeader icon="megaphone" title="Duyurular" description="Şantiyelere yazılan duyurular.">
         {canWrite ? (
           <Button icon="plus" className="w-full sm:w-auto" onClick={() => navigate(newPath)}>
             Yeni duyuru
@@ -178,6 +189,7 @@ export function AnnouncementList({
         <Skeleton />
       ) : siteScope === "member" && scope.sites.length === 0 ? (
         <EmptyState
+          icon="megaphone"
           title="Bağlı şantiye yok."
           description="Duyuru, bağlı olduğunuz şantiyede burada görünür."
         />
@@ -200,12 +212,10 @@ export function AnnouncementList({
               </ChoiceField>
             </FilterBar>
           ) : scope.siteName ? (
-            <p className="text-body text-muted">
-              Şantiye: <span className="font-semibold text-ink">{scope.siteName}</span>
-            </p>
+            <ScopeNote name={scope.siteName} />
           ) : null}
           {scope.hasMoreSites ? (
-            <p className="text-helper text-muted">Listede ilk 20 şantiye vardır.</p>
+            <p className="text-helper text-muted">Listede ilk 100 şantiye vardır.</p>
           ) : null}
           {loading ? (
             <Skeleton />
@@ -213,6 +223,7 @@ export function AnnouncementList({
             <Alert>{error}</Alert>
           ) : rows.length === 0 ? (
             <EmptyState
+              icon="megaphone"
               title="Henüz duyuru yok."
               description={
                 canWrite ? "Yeni duyuru ekleyin." : "Duyuru yazıldığında burada görünür."

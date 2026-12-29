@@ -1,9 +1,13 @@
 import { userError } from "../../lib/db-error.ts";
 import type { ParseResult } from "../../lib/input.ts";
 import { isUuid } from "../../lib/input.ts";
-import { pageRange, takePage } from "../../lib/pagination.ts";
+import type { InviteInput } from "../../lib/invite.ts";
+import { CHOICE_SIZE, pageRange, takePage } from "../../lib/pagination.ts";
 import { supabase } from "../../lib/supabase.ts";
 import type { UserRole } from "../../types/database.ts";
+
+export { canInviteRole, parseInviteForm } from "../../lib/invite.ts";
+export type { InviteInput };
 
 export const ROLE_LABEL: Record<UserRole, string> = {
   admin: "Admin",
@@ -257,7 +261,7 @@ export async function listLinkedSites(
   if (!isUuid(userId)) {
     return { sites: [], hasMore: false };
   }
-  const { from, to } = pageRange(0);
+  const { from, to } = pageRange(0, CHOICE_SIZE);
   const { data: links, error } = await supabase
     .from("site_members")
     .select("site_id")
@@ -267,7 +271,7 @@ export async function listLinkedSites(
   if (error) {
     throw userError(error, "Bağlı şantiyeler alınamadı.");
   }
-  const page = takePage(links ?? []);
+  const page = takePage(links ?? [], CHOICE_SIZE);
   const ids = page.rows.map((row) => row.site_id);
   if (ids.length === 0) {
     return { sites: [], hasMore: false };
@@ -284,6 +288,59 @@ export async function listLinkedSites(
     hasMore: page.hasMore,
     sites: ids.map((id) => ({ id, name: namesById.get(id) ?? "—" })),
   };
+}
+
+const INVITE_MESSAGES = new Set([
+  "Bu işlem için yetkiniz yok.",
+  "Kayıt bulunamadı.",
+  "Bu e-posta zaten kayıtlı.",
+  "Davet gönderilemedi.",
+  "Bilgiler beklenen aralıkta değil.",
+]);
+
+function readInviteMessage(value: unknown): string | null {
+  if (!value || typeof value !== "object") {
+    return null;
+  }
+  const record = value as { error?: unknown; message?: unknown };
+  const raw =
+    typeof record.error === "string"
+      ? record.error
+      : typeof record.message === "string"
+        ? record.message
+        : "";
+  return INVITE_MESSAGES.has(raw) ? raw : null;
+}
+
+export async function invitePersonnel(input: InviteInput): Promise<void> {
+  const { data, error } = await supabase.functions.invoke("invite-user", {
+    body: {
+      email: input.email,
+      fullName: input.fullName,
+      role: input.role,
+      siteId: input.siteId,
+      redirectTo: `${window.location.origin}/sifre-yenile`,
+    },
+  });
+  const bodyMessage = readInviteMessage(data);
+  if (!error) {
+    if (bodyMessage) {
+      throw new Error(bodyMessage);
+    }
+    return;
+  }
+  if (bodyMessage) {
+    throw new Error(bodyMessage);
+  }
+  const message = error.message ?? "";
+  if (
+    message.includes("Failed to send a request") ||
+    message.includes("not found") ||
+    message.includes("404")
+  ) {
+    throw new Error("Davet servisi yapılandırılmamış.");
+  }
+  throw userError(error, "Davet gönderilemedi.");
 }
 
 export async function saveProfile(input: PersonnelInput, mode: "create" | "edit"): Promise<void> {

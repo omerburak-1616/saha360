@@ -125,11 +125,11 @@ export function HazardList({ siteScope }: HazardListProps) {
   }
 
   const columns: readonly DataTableColumn<HazardListRow>[] = [
-    { key: "site", header: "Şantiye", cell: (row) => row.siteName },
     {
       key: "title",
-      header: "Başlık",
+      header: "Tehlike",
       wrap: true,
+      kind: "primary",
       cell: (row) => (
         <div className="flex flex-col gap-1">
           <span className="font-semibold">{row.title}</span>
@@ -144,15 +144,16 @@ export function HazardList({ siteScope }: HazardListProps) {
       cell: (row) => <Badge tone={LEVEL_TONE[row.level]}>{LEVEL_LABEL[row.level]}</Badge>,
     },
     { key: "date", header: "Tarih", cell: (row) => formatTrDate(row.createdAt) },
+    { key: "site", header: "Şantiye", cell: (row) => row.siteName },
     {
       key: "status",
       header: "Durum",
       cell: (row) =>
         manage ? (
-          <div className="flex flex-col gap-2 sm:min-w-40">
-            <Badge tone={STATUS_TONE[row.status]}>{WATCH_STATUS_LABEL[row.status]}</Badge>
-            <ChoiceField
-            hideLabel id={`tehlike-durum-${row.id}`}
+          <ChoiceField
+            hideLabel
+            tone={STATUS_TONE[row.status]}
+            id={`tehlike-durum-${row.id}`}
             label="Tehlike durumu"
             value={row.status}
             disabled={pendingId !== null}
@@ -168,7 +169,6 @@ export function HazardList({ siteScope }: HazardListProps) {
               </option>
             ))}
           </ChoiceField>
-          </div>
         ) : (
           <Badge tone={STATUS_TONE[row.status]}>{WATCH_STATUS_LABEL[row.status]}</Badge>
         ),
@@ -180,6 +180,12 @@ export function HazardList({ siteScope }: HazardListProps) {
   return (
     <IsgListShell
       title="Tehlike bildirimleri"
+      description="Sahada görülen tehlikeler, yeri ve izleme durumu."
+      segments={STATUS_OPTIONS.map((option) => ({
+        label: option.label,
+        tone: STATUS_TONE[option.value],
+        count: rows.filter((row) => row.status === option.value).length,
+      }))}
       role={profile?.role ?? "calisan"}
       siteScope={siteScope}
       scope={scope}

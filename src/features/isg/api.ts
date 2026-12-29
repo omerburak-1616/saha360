@@ -2,7 +2,7 @@ import { userError } from "../../lib/db-error.ts";
 import type { ParseResult } from "../../lib/input.ts";
 import { isIsoDate, isUuid } from "../../lib/input.ts";
 import { istanbulToday } from "../../lib/format.ts";
-import { pageRange, takePage } from "../../lib/pagination.ts";
+import { CHOICE_SIZE, pageRange, takePage } from "../../lib/pagination.ts";
 import { supabase } from "../../lib/supabase.ts";
 import type {
   IsgActionStatus,
@@ -357,7 +357,7 @@ export async function listIsgAssignees(
   if (!isUuid(siteId)) {
     throw new Error("Kayıt bulunamadı.");
   }
-  const { from, to } = pageRange(0);
+  const { from, to } = pageRange(0, CHOICE_SIZE);
   const { data, error } = await supabase
     .from("site_members")
     .select("user_id")
@@ -365,7 +365,7 @@ export async function listIsgAssignees(
     .order("created_at", { ascending: true })
     .range(from, to);
   fail(error, "Üyeler alınamadı.");
-  const pageResult = takePage(data ?? []);
+  const pageResult = takePage(data ?? [], CHOICE_SIZE);
   const ids = pageResult.rows.map((row) => row.user_id);
   if (ids.length === 0) {
     return { rows: [], hasMore: false };
@@ -396,7 +396,7 @@ export async function listHazardOptions(
   if (!isUuid(siteId)) {
     throw new Error("Kayıt bulunamadı.");
   }
-  const { from, to } = pageRange(0);
+  const { from, to } = pageRange(0, CHOICE_SIZE);
   const { data, error } = await supabase
     .from("isg_hazards")
     .select("id, title, site_id")
@@ -404,7 +404,7 @@ export async function listHazardOptions(
     .order("created_at", { ascending: false })
     .range(from, to);
   fail(error, "Tehlikeler alınamadı.");
-  const pageResult = takePage(data ?? []);
+  const pageResult = takePage(data ?? [], CHOICE_SIZE);
   return {
     hasMore: pageResult.hasMore,
     rows: pageResult.rows.map((row) => ({ id: row.id, title: row.title })),
@@ -417,7 +417,7 @@ export async function listIncidentOptions(
   if (!isUuid(siteId)) {
     throw new Error("Kayıt bulunamadı.");
   }
-  const { from, to } = pageRange(0);
+  const { from, to } = pageRange(0, CHOICE_SIZE);
   const { data, error } = await supabase
     .from("isg_incidents")
     .select("id, title, site_id")
@@ -425,7 +425,7 @@ export async function listIncidentOptions(
     .order("created_at", { ascending: false })
     .range(from, to);
   fail(error, "Olaylar alınamadı.");
-  const pageResult = takePage(data ?? []);
+  const pageResult = takePage(data ?? [], CHOICE_SIZE);
   return {
     hasMore: pageResult.hasMore,
     rows: pageResult.rows.map((row) => ({ id: row.id, title: row.title })),
@@ -850,9 +850,13 @@ export async function listActions(input: {
   siteId: string | null;
   status: IsgActionStatus | null;
   page: number;
+  assigneeId?: string | null;
 }): Promise<{ rows: ActionListRow[]; hasMore: boolean }> {
   requireSite(input.siteId);
   if (input.status && !ACTION_STATUSES.includes(input.status)) {
+    throw new Error("Kayıt bulunamadı.");
+  }
+  if (input.assigneeId && !isUuid(input.assigneeId)) {
     throw new Error("Kayıt bulunamadı.");
   }
   const { from, to } = pageRange(input.page);
@@ -865,6 +869,9 @@ export async function listActions(input: {
   }
   if (input.status) {
     query = query.eq("status", input.status);
+  }
+  if (input.assigneeId) {
+    query = query.eq("assignee_id", input.assigneeId);
   }
   const { data, error } = await query.range(from, to);
   fail(error, "Düzeltici işler alınamadı.");

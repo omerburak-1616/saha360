@@ -101,8 +101,8 @@ export function LoginPage() {
 
   return (
     <AuthLayout>
-        <h1 className="mb-6 text-heading font-semibold text-navy">Hesabınıza erişin</h1>
-        <Card title={view === "giris" ? "Giriş" : "Parola sıfırlama"}>
+        <h1 className="type-display mb-6 text-heading text-navy">Hesabınıza erişin</h1>
+        <Card icon="lock" title={view === "giris" ? "Giriş" : "Parola sıfırlama"}>
           {view === "giris" ? (
             <form className="flex flex-col gap-6" noValidate onSubmit={onLogin}>
               <TextField

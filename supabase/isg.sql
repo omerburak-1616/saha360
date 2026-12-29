@@ -477,11 +477,19 @@ to authenticated
 using (public.is_admin() or public.is_site_chief(site_id))
 with check (public.is_admin() or public.is_site_chief(site_id));
 
+drop policy if exists isg_actions_select on public.isg_actions;
 create policy isg_actions_select
 on public.isg_actions
 for select
 to authenticated
-using (public.is_admin() or public.is_site_member(site_id));
+using (
+  public.is_admin()
+  or public.is_site_chief(site_id)
+  or (
+    assignee_id = auth.uid()
+    and public.is_site_member(site_id)
+  )
+);
 
 create policy isg_actions_insert
 on public.isg_actions

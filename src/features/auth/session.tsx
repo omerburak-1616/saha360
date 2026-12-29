@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { Outlet } from "react-router-dom";
+import { Brand } from "../../components/layout/Brand.tsx";
 import { Spinner } from "../../components/ui/Spinner.tsx";
 import { supabase } from "../../lib/supabase.ts";
 import type { ProfileRow } from "../../types/database.ts";
@@ -10,10 +11,32 @@ import type { SessionContextValue, SessionStatus } from "./session-state.ts";
 
 const RECOVERY_KEY = "saha360.passwordRecovery";
 
+function passwordSetupRequested(event: AuthChangeEvent): boolean {
+  if (event === "PASSWORD_RECOVERY") {
+    return true;
+  }
+  if (sessionStorage.getItem(RECOVERY_KEY) === "1") {
+    return true;
+  }
+  const hash = window.location.hash.startsWith("#")
+    ? window.location.hash.slice(1)
+    : "";
+  const search = window.location.search.startsWith("?")
+    ? window.location.search.slice(1)
+    : "";
+  const type =
+    new URLSearchParams(hash).get("type") ?? new URLSearchParams(search).get("type");
+  if (type === "recovery" || type === "invite" || type === "signup") {
+    return true;
+  }
+  return event === "SIGNED_IN" && window.location.pathname === "/sifre-yenile";
+}
+
 export function AuthLoading() {
   return (
-    <div className="flex min-h-svh items-center justify-center bg-canvas px-4">
-      <Spinner />
+    <div className="blueprint flex min-h-svh flex-col items-center justify-center gap-6 px-4">
+      <Brand />
+      <Spinner onBrand />
     </div>
   );
 }
@@ -40,7 +63,7 @@ export function SessionProvider() {
       ) {
         return;
       }
-      if (event === "PASSWORD_RECOVERY") {
+      if (passwordSetupRequested(event)) {
         sessionStorage.setItem(RECOVERY_KEY, "1");
         setRecovery(true);
       }
@@ -55,8 +78,7 @@ export function SessionProvider() {
         return;
       }
 
-      const recovering =
-        event === "PASSWORD_RECOVERY" || sessionStorage.getItem(RECOVERY_KEY) === "1";
+      const recovering = passwordSetupRequested(event);
       setRecovery(recovering);
 
       const cached = profileCache.current;
