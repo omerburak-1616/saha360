@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { Skeleton } from "../../components/ui/Skeleton.tsx";
+import { PageHeader } from "../../components/ui/PageHeader.tsx";
+import { RowConfirm } from "../../components/ui/RowConfirm.tsx";
+import { FilterBar } from "../../components/ui/FilterBar.tsx";
+import { Alert } from "../../components/ui/Alert.tsx";
 import { Badge } from "../../components/ui/Badge.tsx";
 import { Button } from "../../components/ui/Button.tsx";
 import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
@@ -7,13 +12,19 @@ import { DataTable } from "../../components/ui/DataTable.tsx";
 import type { DataTableColumn } from "../../components/ui/DataTable.tsx";
 import { EmptyState } from "../../components/ui/EmptyState.tsx";
 import { ListPager } from "../../components/ui/ListPager.tsx";
-import { Spinner } from "../../components/ui/Spinner.tsx";
 import { Toast } from "../../components/ui/Toast.tsx";
 import { formatTrDate } from "../../lib/format.ts";
 import { useSession } from "../auth/session-state.ts";
 import { useSiteScope } from "../sites/useSiteScope.ts";
 import type { SiteScopeMode } from "../sites/useSiteScope.ts";
-import { REQUEST_STATUS_LABEL, approveRequest, formatAmount, listRequests, rejectRequest } from "./api.ts";
+import {
+  REQUEST_STATUS_LABEL,
+  REQUEST_STATUS_TONE,
+  approveRequest,
+  formatAmount,
+  listRequests,
+  rejectRequest,
+} from "./api.ts";
 import type { RequestListRow } from "./api.ts";
 
 type RequestListProps = {
@@ -29,12 +40,6 @@ type RequestLoad = {
   error: string | null;
 };
 
-const STATUS_TONE = {
-  beklemede: "accent",
-  onaylandi: "success",
-  reddedildi: "danger",
-} as const;
-
 function RequestReview({
   row,
   pending,
@@ -46,33 +51,27 @@ function RequestReview({
   onApprove: (id: string) => void;
   onReject: (id: string) => void;
 }) {
-  const [confirming, setConfirming] = useState(false);
   if (row.status !== "beklemede") {
     return null;
   }
-  if (confirming) {
-    return (
-      <div className="flex min-w-56 flex-col gap-2">
-        <p className="text-helper">Bu talebi reddetmek istediğinize emin misiniz?</p>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="danger" disabled={pending} onClick={() => onReject(row.id)}>
-            Reddet
-          </Button>
-          <Button variant="secondary" disabled={pending} onClick={() => setConfirming(false)}>
-            Vazgeç
-          </Button>
-        </div>
-      </div>
-    );
-  }
+  const summary = `“${row.name}” (${formatAmount(row.quantity, row.unit)})`;
   return (
-    <div className="flex flex-wrap gap-2">
-      <Button disabled={pending} onClick={() => onApprove(row.id)}>
-        Onayla
-      </Button>
-      <Button variant="danger" disabled={pending} onClick={() => setConfirming(true)}>
-        Reddet
-      </Button>
+    <div className="flex flex-wrap gap-2 sm:flex-nowrap">
+      <RowConfirm
+        tone="primary"
+        icon="check"
+        question={`${summary} talebi onaylansın mı? Onay, stoktan çıkış yazar.`}
+        confirmLabel="Onayla"
+        pending={pending}
+        onConfirm={() => onApprove(row.id)}
+      />
+      <RowConfirm
+        icon="close"
+        question={`${summary} talebi reddedilsin mi?`}
+        confirmLabel="Reddet"
+        pending={pending}
+        onConfirm={() => onReject(row.id)}
+      />
     </div>
   );
 }
@@ -180,7 +179,7 @@ export function RequestList({ siteScope, canReview, newPath }: RequestListProps)
       header: "Durum",
       cell: (row) => (
         <div className="flex min-w-40 flex-col gap-2">
-          <Badge tone={STATUS_TONE[row.status]}>{REQUEST_STATUS_LABEL[row.status]}</Badge>
+          <Badge tone={REQUEST_STATUS_TONE[row.status]}>{REQUEST_STATUS_LABEL[row.status]}</Badge>
           {canReview ? (
             <RequestReview
               row={row}
@@ -204,14 +203,13 @@ export function RequestList({ siteScope, canReview, newPath }: RequestListProps)
 
   return (
     <div className="flex flex-col gap-section">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-heading font-semibold">{title}</h1>
+      <PageHeader title={title} description="Malzeme talepleri ve onay durumları.">
         {newPath ? (
-          <Button className="w-full sm:w-auto" onClick={() => navigate(newPath)}>
+          <Button icon="plus" className="w-full sm:w-auto" onClick={() => navigate(newPath)}>
             Yeni talep
           </Button>
         ) : null}
-      </div>
+      </PageHeader>
       {notice ? (
         <Toast
           tone="success"
@@ -223,16 +221,12 @@ export function RequestList({ siteScope, canReview, newPath }: RequestListProps)
         <Toast tone="success" message={actionNotice} onClose={() => setActionNotice(null)} />
       ) : null}
       {actionError ? (
-        <p role="alert" className="text-body text-danger">
-          {actionError}
-        </p>
+        <Toast tone="danger" message={actionError} onClose={() => setActionError(null)} />
       ) : null}
       {scope.sitesError ? (
-        <p role="alert" className="text-body text-danger">
-          {scope.sitesError}
-        </p>
+        <Alert>{scope.sitesError}</Alert>
       ) : waiting ? (
-        <Spinner />
+        <Skeleton />
       ) : siteScope === "member" && scope.sites.length === 0 ? (
         <EmptyState
           title="Bağlı şantiye yok."
@@ -241,7 +235,7 @@ export function RequestList({ siteScope, canReview, newPath }: RequestListProps)
       ) : (
         <>
           {showSiteFilter ? (
-            <div className="max-w-xl">
+            <FilterBar>
               <ChoiceField
                 id="talep-santiye"
                 label="Şantiye"
@@ -255,24 +249,31 @@ export function RequestList({ siteScope, canReview, newPath }: RequestListProps)
                   </option>
                 ))}
               </ChoiceField>
-            </div>
+            </FilterBar>
           ) : scope.siteName ? (
-            <p className="text-body">Şantiye: {scope.siteName}</p>
+            <p className="text-body text-muted">
+              Şantiye: <span className="font-semibold text-ink">{scope.siteName}</span>
+            </p>
           ) : null}
           {scope.hasMoreSites ? (
             <p className="text-helper text-muted">Listede ilk 20 şantiye vardır.</p>
           ) : null}
           {loading ? (
-            <Spinner />
+            <Skeleton />
           ) : error ? (
-            <p role="alert" className="text-body text-danger">
-              {error}
-            </p>
+            <Alert>{error}</Alert>
           ) : rows.length === 0 ? (
             <EmptyState
-              title="Bu şantiyede talep yok."
+              title={scope.siteId ? "Bu şantiyede talep yok." : "Henüz talep yok."}
               description={
                 newPath ? "Yeni talep oluşturun." : "Çalışan talep açınca burada görünür."
+              }
+              action={
+                newPath ? (
+                <Button icon="plus" onClick={() => navigate(newPath)}>
+                  Yeni talep
+                </Button>
+                ) : undefined
               }
             />
           ) : (

@@ -1,14 +1,17 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Card } from "../../components/ui/Card.tsx";
-import { Spinner } from "../../components/ui/Spinner.tsx";
+import { Alert } from "../../components/ui/Alert.tsx";
+import { PageHeader } from "../../components/ui/PageHeader.tsx";
+import { Skeleton } from "../../components/ui/Skeleton.tsx";
+import { StatCard } from "../../components/ui/StatCard.tsx";
 import { formatTrNumber } from "../../lib/format.ts";
+import { countAnnouncements } from "../announcements/api.ts";
+import { countActivePersonnel } from "../personnel/api.ts";
+import { countSites } from "../sites/api.ts";
+import { RecentActivity } from "./RecentActivity.tsx";
 
 const ChartsPage = lazy(() =>
   import("../dashboard/ChartsPage.tsx").then((module) => ({ default: module.ChartsPage })),
 );
-import { countAnnouncements } from "../announcements/api.ts";
-import { countActivePersonnel } from "../personnel/api.ts";
-import { countSites } from "../sites/api.ts";
 
 type Counts = {
   sites: number;
@@ -42,29 +45,35 @@ export function AdminSummary() {
 
   return (
     <div className="flex flex-col gap-section">
-      <h1 className="text-heading font-semibold">Özet</h1>
+      <PageHeader title="Özet" description="Tüm şantiyelerin güncel durumu ve son işlemler." />
       {error ? (
-        <p role="alert" className="text-body text-danger">
-          {error}
-        </p>
+        <Alert>{error}</Alert>
       ) : !counts ? (
-        <Spinner />
+        <Skeleton variant="stats" />
       ) : (
-        <div className="grid grid-cols-1 gap-section sm:grid-cols-3">
-          <Card title="Şantiye">
-            <p className="text-heading font-semibold">{formatTrNumber(counts.sites)}</p>
-          </Card>
-          <Card title="Aktif personel">
-            <p className="text-heading font-semibold">{formatTrNumber(counts.personnel)}</p>
-          </Card>
-          <Card title="Açık duyuru">
-            <p className="text-heading font-semibold">
-              {formatTrNumber(counts.announcements)}
-            </p>
-          </Card>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <StatCard
+            label="Şantiye"
+            icon="building"
+            value={formatTrNumber(counts.sites)}
+            to="/admin/santiyeler"
+          />
+          <StatCard
+            label="Aktif personel"
+            icon="users"
+            value={formatTrNumber(counts.personnel)}
+            to="/admin/personel"
+          />
+          <StatCard
+            label="Açık duyuru"
+            icon="megaphone"
+            value={formatTrNumber(counts.announcements)}
+            to="/admin/duyurular"
+          />
         </div>
       )}
-      <Suspense fallback={<Spinner label="Grafikler yükleniyor" />}>
+      <RecentActivity />
+      <Suspense fallback={<Skeleton />}>
         <ChartsPage />
       </Suspense>
     </div>

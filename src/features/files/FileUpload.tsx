@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Button } from "../../components/ui/Button.tsx";
 import { Card } from "../../components/ui/Card.tsx";
+import { FieldFrame } from "../../components/ui/FieldFrame.tsx";
 import { inspectFile, uploadDocument } from "./api.ts";
 
 type FileUploadProps = {
@@ -60,12 +61,14 @@ export function FileUpload({ siteId, uploadedBy, onUploaded }: FileUploadProps) 
 
   return (
     <Card title="Belge yükle">
-      <form noValidate className="flex max-w-xl flex-col gap-4" onSubmit={onSubmit}>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="belge-dosya" className="text-body font-semibold">
-            Dosya
-            <span className="font-normal text-muted"> (zorunlu)</span>
-          </label>
+      <form noValidate className="form-grid" onSubmit={onSubmit}>
+        <FieldFrame
+          id="belge-dosya"
+          label="Dosya"
+          required
+          error={error ?? undefined}
+          hint="JPEG, PNG, WebP veya PDF. Üst sınır 5 MB."
+        >
           <input
             id="belge-dosya"
             type="file"
@@ -73,7 +76,7 @@ export function FileUpload({ siteId, uploadedBy, onUploaded }: FileUploadProps) 
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? "belge-dosya-hata" : "belge-dosya-ipucu"}
             disabled={pending}
-            className="w-full text-body"
+            className="control file:mr-3 file:cursor-pointer file:rounded-card file:border-0 file:bg-accent-soft file:px-3 file:py-1 file:font-semibold file:text-accent"
             onChange={(event) => {
               const next = event.target.files?.[0] ?? null;
               if (next) {
@@ -88,16 +91,7 @@ export function FileUpload({ siteId, uploadedBy, onUploaded }: FileUploadProps) 
               onPick(next);
             }}
           />
-          {error ? (
-            <p id="belge-dosya-hata" className="text-helper text-danger">
-              {error}
-            </p>
-          ) : (
-            <p id="belge-dosya-ipucu" className="text-helper text-muted">
-              JPEG, PNG, WebP veya PDF. Üst sınır 5 MB.
-            </p>
-          )}
-        </div>
+        </FieldFrame>
         <Button type="submit" className="w-full sm:w-auto" disabled={pending || !file}>
           {pending ? "Yükleniyor" : "Yükle"}
         </Button>

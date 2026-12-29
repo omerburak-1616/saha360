@@ -31,6 +31,15 @@ export type TaskListRow = {
   assigneeName: string;
 };
 
+export type TaskRecord = {
+  id: string;
+  siteId: string;
+  title: string;
+  description: string;
+  assigneeId: string;
+  dueDate: string;
+};
+
 export type AssigneeChoice = {
   id: string;
   fullName: string;
@@ -221,15 +230,37 @@ export async function listTasks(input: {
   };
 }
 
-export async function createTask(input: TaskInput, createdBy: string): Promise<void> {
-  if (!isUuid(createdBy)) {
-    throw new Error("Kayıt bulunamadı.");
+export async function readTask(id: string): Promise<TaskRecord | null> {
+  if (!isUuid(id)) {
+    return null;
   }
+  const { data, error } = await supabase
+    .from("tasks")
+    .select("id, site_id, title, description, assignee_id, due_date")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) {
+    throw userError(error, "Kayıt bulunamadı.");
+  }
+  if (!data || !data.assignee_id || !data.due_date) {
+    return null;
+  }
+  return {
+    id: data.id,
+    siteId: data.site_id,
+    title: data.title,
+    description: data.description,
+    assigneeId: data.assignee_id,
+    dueDate: data.due_date,
+  };
+}
+
+async function assertAssignee(siteId: string, assigneeId: string): Promise<void> {
   const { data: member, error: memberError } = await supabase
     .from("site_members")
     .select("user_id")
-    .eq("site_id", input.siteId)
-    .eq("user_id", input.assigneeId)
+    .eq("site_id", siteId)
+    .eq("user_id", assigneeId)
     .maybeSingle();
   if (memberError) {
     throw userError(memberError, "Görev kaydedilemedi.");
@@ -240,7 +271,7 @@ export async function createTask(input: TaskInput, createdBy: string): Promise<v
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
     .select("id, role, is_active")
-    .eq("id", input.assigneeId)
+    .eq("id", assigneeId)
     .maybeSingle();
   if (profileError) {
     throw userError(profileError, "Görev kaydedilemedi.");
@@ -252,6 +283,13 @@ export async function createTask(input: TaskInput, createdBy: string): Promise<v
   ) {
     throw new Error("Atanan kişi bu şantiyenin üyesi olmalıdır.");
   }
+}
+
+export async function createTask(input: TaskInput, createdBy: string): Promise<void> {
+  if (!isUuid(createdBy)) {
+    throw new Error("Kayıt bulunamadı.");
+  }
+  await assertAssignee(input.siteId, input.assigneeId);
   const { error } = await supabase.from("tasks").insert({
     site_id: input.siteId,
     title: input.title,
@@ -263,6 +301,44 @@ export async function createTask(input: TaskInput, createdBy: string): Promise<v
   });
   if (error) {
     throw userError(error, "Görev kaydedilemedi.");
+  }
+}
+
+export async function updateTask(id: string, input: TaskInput): Promise<void> {
+  if (!isUuid(id)) {
+    throw new Error("Kayıt bulunamadı.");
+  }
+  await assertAssignee(input.siteId, input.assigneeId);
+  const { data, error } = await supabase
+    .from("tasks")
+    .update({
+      title: input.title,
+      description: input.description,
+      assignee_id: input.assigneeId,
+      due_date: input.dueDate,
+    })
+    .eq("id", id)
+    .eq("site_id", input.siteId)
+    .select("id")
+    .maybeSingle();
+  if (error) {
+    throw userError(error, "Görev kaydedilemedi.");
+  }
+  if (!data) {
+    throw new Error("Kayıt bulunamadı.");
+  }
+}
+
+export async function deleteTask(id: string): Promise<void> {
+  if (!isUuid(id)) {
+    throw new Error("Kayıt bulunamadı.");
+  }
+  const { data, error } = await supabase.from("tasks").delete().eq("id", id).select("id").maybeSingle();
+  if (error) {
+    throw userError(error, "Görev silinemedi.");
+  }
+  if (!data) {
+    throw new Error("Kayıt bulunamadı.");
   }
 }
 

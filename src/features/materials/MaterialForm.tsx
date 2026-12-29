@@ -1,21 +1,33 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
+import { Skeleton } from "../../components/ui/Skeleton.tsx";
+import { PageHeader } from "../../components/ui/PageHeader.tsx";
+import { Alert } from "../../components/ui/Alert.tsx";
 import { Button } from "../../components/ui/Button.tsx";
 import { Card } from "../../components/ui/Card.tsx";
 import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
 import { EmptyState } from "../../components/ui/EmptyState.tsx";
-import { Spinner } from "../../components/ui/Spinner.tsx";
 import { TextField } from "../../components/ui/TextField.tsx";
 import { focusFirst } from "../../lib/input.ts";
 import { useSession } from "../auth/session-state.ts";
 import { listSiteChoices } from "../sites/api.ts";
 import type { SiteChoice } from "../sites/api.ts";
-import { createMaterial, materialsPath, parseMaterialForm } from "./api.ts";
+import {
+  createMaterial,
+  formatAmount,
+  materialsPath,
+  parseMaterialEditForm,
+  parseMaterialForm,
+  readMaterial,
+  updateMaterial,
+} from "./api.ts";
 
 export function MaterialForm() {
   const navigate = useNavigate();
+  const { materialId } = useParams();
   const { profile } = useSession();
+  const editing = Boolean(materialId);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [sites, setSites] = useState<SiteChoice[]>([]);
@@ -24,6 +36,7 @@ export function MaterialForm() {
   const [name, setName] = useState("");
   const [unit, setUnit] = useState("");
   const [quantity, setQuantity] = useState("");
+  const [savedQuantity, setSavedQuantity] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -33,13 +46,30 @@ export function MaterialForm() {
       return;
     }
     let cancelled = false;
-    void listSiteChoices()
-      .then((result) => {
+    void Promise.all([
+      listSiteChoices(),
+      materialId ? readMaterial(materialId) : Promise.resolve(null),
+    ])
+      .then(([result, record]) => {
         if (cancelled) {
           return;
         }
         setSites(result.rows);
         setHasMoreSites(result.hasMore);
+        if (materialId && !record) {
+          setLoadError("Kayıt bulunamadı.");
+          return;
+        }
+        if (record) {
+          setSiteId(record.siteId);
+          setName(record.name);
+          setUnit(record.unit);
+          setSavedQuantity(formatAmount(record.quantity, record.unit));
+          if (!result.rows.some((site) => site.id === record.siteId)) {
+            setSites([{ id: record.siteId, name: "Kayıtlı şantiye" }, ...result.rows]);
+          }
+          return;
+        }
         if (result.rows.length === 1) {
           setSiteId(result.rows[0].id);
         }
@@ -57,13 +87,11 @@ export function MaterialForm() {
     return () => {
       cancelled = true;
     };
-  }, [profile]);
+  }, [materialId, profile]);
 
   if (!profile || profile.role === "calisan") {
     return (
-      <p role="alert" className="text-body text-danger">
-        Bu işlem için yetkiniz yok.
-      </p>
+      <Alert>Bu işlem için yetkiniz yok.</Alert>
     );
   }
 
@@ -75,6 +103,24 @@ export function MaterialForm() {
       return;
     }
     setFormError(null);
+    if (materialId) {
+      const parsed = parseMaterialEditForm({ name, unit });
+      if (!parsed.ok) {
+        setFieldErrors(parsed.errors);
+        focusFirst(parsed.errors);
+        return;
+      }
+      setFieldErrors({});
+      setPending(true);
+      try {
+        await updateMaterial(materialId, parsed.value);
+        navigate(listPath, { replace: true, state: { notice: "Malzeme kartı güncellendi." } });
+      } catch (caught) {
+        setFormError(caught instanceof Error ? caught.message : "Malzeme kaydedilemedi.");
+        setPending(false);
+      }
+      return;
+    }
     const parsed = parseMaterialForm({ siteId, name, unit, quantity });
     if (!parsed.ok) {
       setFieldErrors(parsed.errors);
@@ -98,19 +144,17 @@ export function MaterialForm() {
   }
 
   if (loading) {
-    return <Spinner />;
+    return <Skeleton variant="form" />;
   }
   if (loadError) {
     return (
-      <p role="alert" className="text-body text-danger">
-        {loadError}
-      </p>
+      <Alert>{loadError}</Alert>
     );
   }
   if (sites.length === 0) {
     return (
       <div className="flex flex-col gap-section">
-        <h1 className="text-heading font-semibold">Yeni malzeme</h1>
+        <PageHeader title={editing ? "Malzemeyi düzenle" : "Yeni malzeme"} />
         <EmptyState
           title={profile.role === "admin" ? "Henüz şantiye yok." : "Bağlı şantiye yok."}
           description={
@@ -125,19 +169,18 @@ export function MaterialForm() {
 
   return (
     <div className="flex flex-col gap-section">
-      <h1 className="text-heading font-semibold">Yeni malzeme</h1>
+      <PageHeader title={editing ? "Malzemeyi düzenle" : "Yeni malzeme"} />
       {formError ? (
-        <p role="alert" className="text-body text-danger">
-          {formError}
-        </p>
+        <Alert>{formError}</Alert>
       ) : null}
       <Card>
-        <form noValidate className="flex max-w-xl flex-col gap-4" onSubmit={onSubmit}>
+        <form noValidate className="form-grid" onSubmit={onSubmit}>
           <ChoiceField
             id="material-site"
             label="Şantiye"
             required
             value={siteId}
+            disabled={editing}
             error={fieldErrors["material-site"]}
             onChange={(event) => setSiteId(event.target.value)}
           >
@@ -160,27 +203,45 @@ export function MaterialForm() {
             error={fieldErrors["material-name"]}
             onChange={(event) => setName(event.target.value)}
           />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <TextField
-              id="material-quantity"
-              label="Başlangıç miktarı"
-              required
-              inputMode="decimal"
-              value={quantity}
-              error={fieldErrors["material-quantity"]}
-              onChange={(event) => setQuantity(event.target.value)}
-            />
-            <TextField
-              id="material-unit"
-              label="Birim"
-              required
-              maxLength={20}
-              value={unit}
-              error={fieldErrors["material-unit"]}
-              onChange={(event) => setUnit(event.target.value)}
-            />
-          </div>
-          <div className="flex flex-col gap-4 sm:flex-row">
+          {editing ? (
+            <>
+              <p className="text-body">Miktar: {savedQuantity}</p>
+              <p className="text-helper text-muted">
+                Miktar stok hareketiyle değişir. Kart üzerinden yazılmaz.
+              </p>
+              <TextField
+                id="material-unit"
+                label="Birim"
+                required
+                maxLength={20}
+                value={unit}
+                error={fieldErrors["material-unit"]}
+                onChange={(event) => setUnit(event.target.value)}
+              />
+            </>
+          ) : (
+            <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+              <TextField
+                id="material-quantity"
+                label="Başlangıç miktarı"
+                required
+                inputMode="decimal"
+                value={quantity}
+                error={fieldErrors["material-quantity"]}
+                onChange={(event) => setQuantity(event.target.value)}
+              />
+              <TextField
+                id="material-unit"
+                label="Birim"
+                required
+                maxLength={20}
+                value={unit}
+                error={fieldErrors["material-unit"]}
+                onChange={(event) => setUnit(event.target.value)}
+              />
+            </div>
+          )}
+          <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row">
             <Button type="submit" className="w-full sm:w-auto" disabled={pending}>
               {pending ? "Kaydediliyor" : "Kaydet"}
             </Button>

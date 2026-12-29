@@ -19,6 +19,13 @@ export type AnnouncementListRow = {
   siteName: string;
 };
 
+export type AnnouncementRecord = {
+  id: string;
+  siteId: string;
+  title: string;
+  body: string;
+};
+
 export function announcementsPath(role: UserRole): string {
   if (role === "admin") {
     return "/admin/duyurular";
@@ -115,6 +122,29 @@ export async function listAnnouncements(
   };
 }
 
+export async function readAnnouncement(id: string): Promise<AnnouncementRecord | null> {
+  if (!isUuid(id)) {
+    return null;
+  }
+  const { data, error } = await supabase
+    .from("announcements")
+    .select("id, site_id, title, body")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) {
+    throw userError(error, "Kayıt bulunamadı.");
+  }
+  if (!data) {
+    return null;
+  }
+  return {
+    id: data.id,
+    siteId: data.site_id,
+    title: data.title,
+    body: data.body,
+  };
+}
+
 export async function createAnnouncement(
   input: AnnouncementInput,
   createdBy: string,
@@ -130,5 +160,45 @@ export async function createAnnouncement(
   });
   if (error) {
     throw userError(error, "Duyuru kaydedilemedi.");
+  }
+}
+
+export async function updateAnnouncement(id: string, input: AnnouncementInput): Promise<void> {
+  if (!isUuid(id)) {
+    throw new Error("Kayıt bulunamadı.");
+  }
+  const { data, error } = await supabase
+    .from("announcements")
+    .update({
+      title: input.title,
+      body: input.body,
+    })
+    .eq("id", id)
+    .eq("site_id", input.siteId)
+    .select("id")
+    .maybeSingle();
+  if (error) {
+    throw userError(error, "Duyuru kaydedilemedi.");
+  }
+  if (!data) {
+    throw new Error("Kayıt bulunamadı.");
+  }
+}
+
+export async function deleteAnnouncement(id: string): Promise<void> {
+  if (!isUuid(id)) {
+    throw new Error("Kayıt bulunamadı.");
+  }
+  const { data, error } = await supabase
+    .from("announcements")
+    .delete()
+    .eq("id", id)
+    .select("id")
+    .maybeSingle();
+  if (error) {
+    throw userError(error, "Duyuru silinemedi.");
+  }
+  if (!data) {
+    throw new Error("Kayıt bulunamadı.");
   }
 }

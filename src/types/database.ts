@@ -223,7 +223,12 @@ export type Database = {
         "id" | "created_at" | "status" | "due_date" | "hazard_id" | "incident_id"
       >;
     };
-    Views: Record<string, never>;
+    Views: {
+      member_display_names: {
+        Row: { id: string; full_name: string };
+        Relationships: [];
+      };
+    };
     Functions: {
       app_role: { Args: Record<PropertyKey, never>; Returns: string | null };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
@@ -231,6 +236,15 @@ export type Database = {
       is_site_chief: { Args: { target_site: string }; Returns: boolean };
       storage_site_id: { Args: { object_name: string }; Returns: string | null };
       approve_material_request: { Args: { request_id: string }; Returns: undefined };
+      create_material: {
+        Args: {
+          p_site_id: string;
+          p_material_name: string;
+          p_material_unit: string;
+          p_initial_quantity: number;
+        };
+        Returns: undefined;
+      };
     };
   };
 };

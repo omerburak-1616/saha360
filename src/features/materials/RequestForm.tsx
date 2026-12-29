@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
+import { Skeleton } from "../../components/ui/Skeleton.tsx";
+import { PageHeader } from "../../components/ui/PageHeader.tsx";
+import { Alert } from "../../components/ui/Alert.tsx";
 import { Button } from "../../components/ui/Button.tsx";
 import { Card } from "../../components/ui/Card.tsx";
 import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
 import { EmptyState } from "../../components/ui/EmptyState.tsx";
-import { Spinner } from "../../components/ui/Spinner.tsx";
 import { TextArea } from "../../components/ui/TextArea.tsx";
 import { TextField } from "../../components/ui/TextField.tsx";
 import { focusFirst } from "../../lib/input.ts";
@@ -63,9 +65,7 @@ export function RequestForm() {
 
   if (!profile || profile.role !== "calisan") {
     return (
-      <p role="alert" className="text-body text-danger">
-        Bu işlem için yetkiniz yok.
-      </p>
+      <Alert>Bu işlem için yetkiniz yok.</Alert>
     );
   }
 
@@ -100,19 +100,17 @@ export function RequestForm() {
   }
 
   if (loading) {
-    return <Spinner />;
+    return <Skeleton variant="form" />;
   }
   if (loadError) {
     return (
-      <p role="alert" className="text-body text-danger">
-        {loadError}
-      </p>
+      <Alert>{loadError}</Alert>
     );
   }
   if (sites.length === 0) {
     return (
       <div className="flex flex-col gap-section">
-        <h1 className="text-heading font-semibold">Yeni talep</h1>
+        <PageHeader title="Yeni talep" />
         <EmptyState
           title="Bağlı şantiye yok."
           description="Talebi, adminin bağladığı şantiyeye yazabilirsiniz."
@@ -123,14 +121,12 @@ export function RequestForm() {
 
   return (
     <div className="flex flex-col gap-section">
-      <h1 className="text-heading font-semibold">Yeni talep</h1>
+      <PageHeader title="Yeni talep" />
       {formError ? (
-        <p role="alert" className="text-body text-danger">
-          {formError}
-        </p>
+        <Alert>{formError}</Alert>
       ) : null}
       <Card>
-        <form noValidate className="flex max-w-xl flex-col gap-4" onSubmit={onSubmit}>
+        <form noValidate className="form-grid" onSubmit={onSubmit}>
           <ChoiceField
             id="request-site"
             label="Şantiye"
@@ -158,7 +154,7 @@ export function RequestForm() {
             error={fieldErrors["request-name"]}
             onChange={(event) => setName(event.target.value)}
           />
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
             <TextField
               id="request-quantity"
               label="Miktar"
@@ -186,7 +182,7 @@ export function RequestForm() {
             error={fieldErrors["request-note"]}
             onChange={(event) => setNote(event.target.value)}
           />
-          <div className="flex flex-col gap-4 sm:flex-row">
+          <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row">
             <Button type="submit" className="w-full sm:w-auto" disabled={pending}>
               {pending ? "Kaydediliyor" : "Kaydet"}
             </Button>

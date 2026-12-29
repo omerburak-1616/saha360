@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { Skeleton } from "../../components/ui/Skeleton.tsx";
+import { PageHeader } from "../../components/ui/PageHeader.tsx";
+import { Alert } from "../../components/ui/Alert.tsx";
 import { Button } from "../../components/ui/Button.tsx";
 import { Card } from "../../components/ui/Card.tsx";
 import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
 import { EmptyState } from "../../components/ui/EmptyState.tsx";
-import { Spinner } from "../../components/ui/Spinner.tsx";
 import { TextArea } from "../../components/ui/TextArea.tsx";
 import { TextField } from "../../components/ui/TextField.tsx";
-import { focusFirst } from "../../lib/input.ts";
+import { focusFirst, isIsoDate, isUuid } from "../../lib/input.ts";
 import { useSession } from "../auth/session-state.ts";
 import { listSiteChoices } from "../sites/api.ts";
 import type { SiteChoice } from "../sites/api.ts";
@@ -22,13 +24,18 @@ import {
 
 export function DailyReportForm() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const { profile } = useSession();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [sites, setSites] = useState<SiteChoice[]>([]);
   const [hasMoreSites, setHasMoreSites] = useState(false);
-  const [siteId, setSiteId] = useState("");
-  const [reportDate, setReportDate] = useState(todayIsoDate);
+  const presetSiteRaw = params.get("santiye") ?? "";
+  const presetDateRaw = params.get("tarih") ?? "";
+  const presetSite = isUuid(presetSiteRaw) ? presetSiteRaw : "";
+  const presetDate = isIsoDate(presetDateRaw) ? presetDateRaw : "";
+  const [siteId, setSiteId] = useState(presetSite);
+  const [reportDate, setReportDate] = useState(presetDate !== "" ? presetDate : todayIsoDate);
   const [summary, setSummary] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -46,6 +53,13 @@ export function DailyReportForm() {
         }
         setSites(result.rows);
         setHasMoreSites(result.hasMore);
+        if (presetSite !== "") {
+          setSiteId(presetSite);
+          if (!result.rows.some((site) => site.id === presetSite)) {
+            setSites([{ id: presetSite, name: "Kayıtlı şantiye" }, ...result.rows]);
+          }
+          return;
+        }
         if (result.rows.length === 1) {
           setSiteId(result.rows[0].id);
         }
@@ -64,7 +78,7 @@ export function DailyReportForm() {
     return () => {
       cancelled = true;
     };
-  }, [profile]);
+  }, [presetSite, profile]);
 
   useEffect(() => {
     if (!profile || profile.role === "calisan" || siteId === "" || reportDate === "") {
@@ -89,9 +103,7 @@ export function DailyReportForm() {
 
   if (!profile || profile.role === "calisan") {
     return (
-      <p role="alert" className="text-body text-danger">
-        Bu işlem için yetkiniz yok.
-      </p>
+      <Alert>Bu işlem için yetkiniz yok.</Alert>
     );
   }
 
@@ -132,19 +144,17 @@ export function DailyReportForm() {
   }
 
   if (loading) {
-    return <Spinner />;
+    return <Skeleton variant="form" />;
   }
   if (loadError) {
     return (
-      <p role="alert" className="text-body text-danger">
-        {loadError}
-      </p>
+      <Alert>{loadError}</Alert>
     );
   }
   if (sites.length === 0) {
     return (
       <div className="flex flex-col gap-section">
-        <h1 className="text-heading font-semibold">Faaliyet raporu</h1>
+        <PageHeader title="Faaliyet raporu" />
         <EmptyState
           title={profile.role === "admin" ? "Henüz şantiye yok." : "Bağlı şantiye yok."}
           description={
@@ -159,14 +169,12 @@ export function DailyReportForm() {
 
   return (
     <div className="flex flex-col gap-section">
-      <h1 className="text-heading font-semibold">Faaliyet raporu</h1>
+      <PageHeader title="Faaliyet raporu" />
       {formError ? (
-        <p role="alert" className="text-body text-danger">
-          {formError}
-        </p>
+        <Alert>{formError}</Alert>
       ) : null}
       <Card>
-        <form noValidate className="flex max-w-xl flex-col gap-4" onSubmit={onSubmit}>
+        <form noValidate className="form-grid" onSubmit={onSubmit}>
           <ChoiceField
             id="report-site"
             label="Şantiye"
@@ -206,7 +214,7 @@ export function DailyReportForm() {
           <p className="text-helper text-muted">
             Aynı şantiye ve tarih için kayıt varsa bu özet onun yerine yazılır.
           </p>
-          <div className="flex flex-col gap-4 sm:flex-row">
+          <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row">
             <Button type="submit" className="w-full sm:w-auto" disabled={pending}>
               {pending ? "Kaydediliyor" : "Kaydet"}
             </Button>

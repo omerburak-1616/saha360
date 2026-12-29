@@ -1,13 +1,17 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Skeleton } from "../../components/ui/Skeleton.tsx";
+import { PageHeader } from "../../components/ui/PageHeader.tsx";
+import { FilterBar } from "../../components/ui/FilterBar.tsx";
+import { Alert } from "../../components/ui/Alert.tsx";
 import { Badge } from "../../components/ui/Badge.tsx";
 import { Button } from "../../components/ui/Button.tsx";
+import { RowConfirm } from "../../components/ui/RowConfirm.tsx";
 import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
 import { DataTable } from "../../components/ui/DataTable.tsx";
 import type { DataTableColumn } from "../../components/ui/DataTable.tsx";
 import { EmptyState } from "../../components/ui/EmptyState.tsx";
 import { ListPager } from "../../components/ui/ListPager.tsx";
-import { Spinner } from "../../components/ui/Spinner.tsx";
 import { Toast } from "../../components/ui/Toast.tsx";
 import { formatTrDate } from "../../lib/format.ts";
 import { isUuid } from "../../lib/input.ts";
@@ -19,6 +23,7 @@ import {
   TASK_STATUS_LABEL,
   isTaskStatus,
   listSiteAssignees,
+  deleteTask,
   listTasks,
   updateTaskStatus,
 } from "./api.ts";
@@ -28,6 +33,7 @@ type TaskListProps = {
   mode: "manage" | "own";
   siteScope: SiteScopeMode;
   newPath: string;
+  editBase: string;
 };
 
 type TaskLoad = {
@@ -38,7 +44,7 @@ type TaskLoad = {
 };
 
 const STATUS_TONE = {
-  bekliyor: "neutral",
+  bekliyor: "warning",
   devam: "accent",
   tamamlandi: "success",
 } as const;
@@ -50,7 +56,7 @@ function readStatus(value: string | null): TaskStatus | null {
   return null;
 }
 
-export function TaskList({ mode, siteScope, newPath }: TaskListProps) {
+export function TaskList({ mode, siteScope, newPath, editBase }: TaskListProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const { profile } = useSession();
@@ -169,6 +175,20 @@ export function TaskList({ mode, siteScope, newPath }: TaskListProps) {
     setParams(next, { replace: true });
   }
 
+  async function onDelete(id: string) {
+    setSavingId(id);
+    setStatusError(null);
+    try {
+      await deleteTask(id);
+      setStatusNotice("Görev silindi.");
+      setReload((value) => value + 1);
+    } catch (caught) {
+      setStatusError(caught instanceof Error ? caught.message : "Görev silinemedi.");
+    } finally {
+      setSavingId(null);
+    }
+  }
+
   async function onStatus(row: TaskListRow, nextStatus: string) {
     if (!profile || !isTaskStatus(nextStatus) || nextStatus === row.status) {
       return;
@@ -186,9 +206,9 @@ export function TaskList({ mode, siteScope, newPath }: TaskListProps) {
     }
   }
 
-  const columns: readonly DataTableColumn<TaskListRow>[] = [
+  const columns: DataTableColumn<TaskListRow>[] = [
     { key: "site", header: "Şantiye", cell: (row) => row.siteName },
-    { key: "title", header: "Başlık", cell: (row) => row.title },
+    { key: "title", header: "Başlık", cell: (row) => <span className="font-semibold">{row.title}</span> },
     {
       key: "description",
       header: "Açıklama",
@@ -204,7 +224,7 @@ export function TaskList({ mode, siteScope, newPath }: TaskListProps) {
         <div className="flex min-w-40 flex-col gap-2">
           <Badge tone={STATUS_TONE[row.status]}>{TASK_STATUS_LABEL[row.status]}</Badge>
           <ChoiceField
-            id={`task-status-${row.id}`}
+            hideLabel id={`task-status-${row.id}`}
             label="Yeni durum"
             value={row.status}
             disabled={savingId === row.id}
@@ -220,6 +240,27 @@ export function TaskList({ mode, siteScope, newPath }: TaskListProps) {
       ),
     },
   ];
+  if (mode === "manage") {
+    columns.push({
+      key: "action",
+      header: "İşlem",
+      cell: (row) => (
+        <div className="flex flex-wrap gap-2 sm:flex-nowrap">
+          <Button size="sm" icon="pencil" variant="secondary" onClick={() => navigate(`${editBase}/${row.id}`)}>
+            Düzenle
+          </Button>
+          <RowConfirm
+            question={`“${row.title}” görevi silinsin mi?`}
+            confirmLabel="Sil"
+            pending={savingId === row.id}
+            onConfirm={() => {
+              void onDelete(row.id);
+            }}
+          />
+        </div>
+      ),
+    });
+  }
 
   const showSiteFilter = siteScope === "admin" ? scope.sites.length > 0 : scope.sites.length > 1;
   const waiting = scope.sitesLoading || (siteScope === "member" && scope.siteId === undefined);
@@ -233,14 +274,13 @@ export function TaskList({ mode, siteScope, newPath }: TaskListProps) {
 
   return (
     <div className="flex flex-col gap-section">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-heading font-semibold">{title}</h1>
+      <PageHeader title={title} description="Görevler, sorumlular ve son tarihler.">
         {mode === "manage" ? (
-          <Button className="w-full sm:w-auto" onClick={() => navigate(newPath)}>
+          <Button icon="plus" className="w-full sm:w-auto" onClick={() => navigate(newPath)}>
             Yeni görev
           </Button>
         ) : null}
-      </div>
+      </PageHeader>
       {notice ? (
         <Toast
           tone="success"
@@ -252,16 +292,12 @@ export function TaskList({ mode, siteScope, newPath }: TaskListProps) {
         <Toast tone="success" message={statusNotice} onClose={() => setStatusNotice(null)} />
       ) : null}
       {statusError ? (
-        <p role="alert" className="text-body text-danger">
-          {statusError}
-        </p>
+        <Toast tone="danger" message={statusError} onClose={() => setStatusError(null)} />
       ) : null}
       {scope.sitesError ? (
-        <p role="alert" className="text-body text-danger">
-          {scope.sitesError}
-        </p>
+        <Alert>{scope.sitesError}</Alert>
       ) : waiting ? (
-        <Spinner />
+        <Skeleton />
       ) : siteScope === "member" && scope.sites.length === 0 ? (
         <EmptyState
           title="Bağlı şantiye yok."
@@ -269,7 +305,7 @@ export function TaskList({ mode, siteScope, newPath }: TaskListProps) {
         />
       ) : (
         <>
-          <div className="grid max-w-xl gap-4">
+          <FilterBar>
             {showSiteFilter ? (
               <ChoiceField
                 id="gorev-santiye"
@@ -295,7 +331,9 @@ export function TaskList({ mode, siteScope, newPath }: TaskListProps) {
                 ))}
               </ChoiceField>
             ) : scope.siteName ? (
-              <p className="text-body">Şantiye: {scope.siteName}</p>
+              <p className="text-body text-muted">
+              Şantiye: <span className="font-semibold text-ink">{scope.siteName}</span>
+            </p>
             ) : null}
             <ChoiceField
               id="gorev-durum"
@@ -328,25 +366,32 @@ export function TaskList({ mode, siteScope, newPath }: TaskListProps) {
             {showPeople && hasMoreAssignees ? (
               <p className="text-helper text-muted">Kişi listesinde ilk 20 üye vardır.</p>
             ) : null}
-          </div>
+          </FilterBar>
           {scope.hasMoreSites ? (
             <p className="text-helper text-muted">Listede ilk 20 şantiye vardır.</p>
           ) : null}
           {loading ? (
-            <Spinner />
+            <Skeleton />
           ) : error ? (
-            <p role="alert" className="text-body text-danger">
-              {error}
-            </p>
+            <Alert>{error}</Alert>
           ) : rows.length === 0 ? (
             <EmptyState
               title={
                 status || (mode === "manage" && assigneeId)
                   ? "Bu süzgeçte görev yok."
-                  : "Bu şantiyede görev yok."
+                  : scope.siteId
+                    ? "Bu şantiyede görev yok."
+                    : "Henüz görev yok."
               }
               description={
                 mode === "manage" ? "Yeni görev ekleyin." : "Size görev atanınca burada görünür."
+              }
+              action={
+                mode === "manage" ? (
+                <Button icon="plus" onClick={() => navigate(newPath)}>
+                  Yeni görev
+                </Button>
+                ) : undefined
               }
             />
           ) : (

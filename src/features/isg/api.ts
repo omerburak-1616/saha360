@@ -340,7 +340,10 @@ async function profileNames(ids: readonly string[]): Promise<Map<string, string>
   if (ids.length === 0) {
     return names;
   }
-  const { data, error } = await supabase.from("profiles").select("id, full_name").in("id", [...ids]);
+  const { data, error } = await supabase
+    .from("member_display_names")
+    .select("id, full_name")
+    .in("id", [...ids]);
   fail(error, "Kayıtlar alınamadı.");
   for (const profile of data ?? []) {
     names.set(profile.id, profile.full_name);
@@ -492,6 +495,111 @@ export async function listChecklists(input: {
       ];
     }),
   };
+}
+
+export type ChecklistRecord = {
+  id: string;
+  siteId: string;
+  title: string;
+  items: ChecklistItemView[];
+};
+
+export async function readChecklist(id: string): Promise<ChecklistRecord | null> {
+  if (!isUuid(id)) {
+    return null;
+  }
+  const { data, error } = await supabase
+    .from("isg_checklists")
+    .select("id, site_id, title")
+    .eq("id", id)
+    .maybeSingle();
+  fail(error, "Kayıt bulunamadı.");
+  if (!data) {
+    return null;
+  }
+  const { data: items, error: itemError } = await supabase
+    .from("isg_checklist_items")
+    .select("id, label, is_done, sort_order")
+    .eq("checklist_id", data.id)
+    .eq("site_id", data.site_id)
+    .order("sort_order", { ascending: true });
+  fail(itemError, "Kayıt bulunamadı.");
+  return {
+    id: data.id,
+    siteId: data.site_id,
+    title: data.title,
+    items: (items ?? []).map((item) => ({
+      id: item.id,
+      label: item.label,
+      isDone: item.is_done,
+    })),
+  };
+}
+
+export async function updateChecklist(
+  id: string,
+  siteId: string,
+  title: string,
+  items: readonly { id: string; label: string }[],
+): Promise<void> {
+  if (!isUuid(id) || !isUuid(siteId)) {
+    throw new Error("Kayıt bulunamadı.");
+  }
+  const { data, error } = await supabase
+    .from("isg_checklists")
+    .update({ title })
+    .eq("id", id)
+    .eq("site_id", siteId)
+    .select("id")
+    .maybeSingle();
+  fail(error, "Kontrol listesi kaydedilemedi.");
+  if (!data) {
+    throw new Error("Kayıt bulunamadı.");
+  }
+  for (const item of items) {
+    if (!isUuid(item.id)) {
+      throw new Error("Kayıt bulunamadı.");
+    }
+    const { data: updated, error: itemError } = await supabase
+      .from("isg_checklist_items")
+      .update({ label: item.label })
+      .eq("id", item.id)
+      .eq("checklist_id", id)
+      .eq("site_id", siteId)
+      .select("id")
+      .maybeSingle();
+    fail(itemError, "Kontrol listesi kaydedilemedi.");
+    if (!updated) {
+      throw new Error("Kayıt bulunamadı.");
+    }
+  }
+}
+
+export async function deleteChecklist(id: string, siteId: string): Promise<void> {
+  if (!isUuid(id) || !isUuid(siteId)) {
+    throw new Error("Kayıt bulunamadı.");
+  }
+  const { count, error: countError } = await supabase
+    .from("isg_checklist_items")
+    .select("id", { count: "exact", head: true })
+    .eq("checklist_id", id)
+    .eq("site_id", siteId)
+    .eq("is_done", true);
+  fail(countError, "Kontrol listesi silinemedi.");
+  if ((count ?? 0) > 0) {
+    throw new Error("Tamamlanan madde olduğu için liste silinemez.");
+  }
+  const { data, error } = await supabase
+    .from("isg_checklists")
+    .delete()
+    .eq("id", id)
+    .eq("site_id", siteId)
+    .select("id")
+    .maybeSingle();
+  fail(error, "Kontrol listesi silinemedi.");
+  if (!data) {
+    throw new Error("Kayıt bulunamadı.");
+  }
 }
 
 export async function createChecklist(input: ChecklistInput, createdBy: string): Promise<void> {

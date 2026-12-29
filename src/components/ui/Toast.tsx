@@ -1,3 +1,7 @@
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Icon } from "./Icon.tsx";
+
 type ToastTone = "neutral" | "success" | "danger";
 
 type ToastProps = {
@@ -6,22 +10,74 @@ type ToastProps = {
   onClose?: () => void;
 };
 
+const VISIBLE_MS = 6000;
+const LEAVE_MS = 160;
+
 const toneClass: Record<ToastTone, string> = {
-  neutral: "border-ink/15",
-  success: "border-success",
-  danger: "border-danger",
+  neutral: "bg-accent-soft text-accent",
+  success: "bg-success/10 text-success",
+  danger: "bg-danger/10 text-danger",
 };
 
-export function Toast({ message, tone = "neutral", onClose }: ToastProps) {
+export function Toast(props: ToastProps) {
+  const region = document.getElementById("bildirimler");
+  // Anahtar, yeni mesajda süreyi ve giriş hareketini baştan başlatır.
+  const body = <ToastBody key={props.message} {...props} />;
+  return region ? createPortal(body, region) : body;
+}
+
+function ToastBody({ message, tone = "neutral", onClose }: ToastProps) {
+  const [leaving, setLeaving] = useState(false);
+  const [held, setHeld] = useState(false);
+  const closeRef = useRef(onClose);
+  const closable = onClose !== undefined;
+
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
+
+  // Hata, kullanıcı kapatana kadar kalır.
+  useEffect(() => {
+    if (!closable || held || leaving || tone === "danger") {
+      return;
+    }
+    const timer = window.setTimeout(() => setLeaving(true), VISIBLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [closable, held, leaving, tone]);
+
+  useEffect(() => {
+    if (!leaving) {
+      return;
+    }
+    const timer = window.setTimeout(() => closeRef.current?.(), LEAVE_MS);
+    return () => window.clearTimeout(timer);
+  }, [leaving]);
+
   return (
     <div
-      role="status"
-      className={`flex items-start justify-between gap-4 rounded-card border bg-surface px-4 py-4 ${toneClass[tone]}`}
+      role={tone === "danger" ? "alert" : "status"}
+      data-leaving={leaving}
+      className="toast flex items-start gap-3 rounded-card border border-line bg-surface p-3 text-ink shadow-raised"
+      onMouseEnter={() => setHeld(true)}
+      onMouseLeave={() => setHeld(false)}
+      onFocus={() => setHeld(true)}
+      onBlur={() => setHeld(false)}
     >
-      <p className="text-body">{message}</p>
+      <span className={`flex size-8 shrink-0 items-center justify-center rounded-full ${toneClass[tone]}`}>
+        <Icon
+          name={tone === "success" ? "check" : tone === "danger" ? "alert" : "info"}
+          className={tone === "success" ? "toast-check size-5" : "size-5"}
+        />
+      </span>
+      <p className="min-w-0 flex-1 py-1 text-body break-words">{message}</p>
       {onClose ? (
-        <button type="button" onClick={onClose} className="shrink-0 text-helper font-semibold">
-          Kapat
+        <button
+          type="button"
+          aria-label="Bildirimi kapat"
+          onClick={() => setLeaving(true)}
+          className="-m-1 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-card text-muted transition-colors hover:bg-canvas hover:text-ink"
+        >
+          <Icon name="close" />
         </button>
       ) : null}
     </div>

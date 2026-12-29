@@ -64,15 +64,25 @@ export const router = createBrowserRouter([
                 canWrite
                 siteScope="admin"
                 newPath="/admin/duyurular/yeni"
+                editBase="/admin/duyurular"
               />
             ),
           },
           { path: "duyurular/yeni", element: <AnnouncementForm /> },
+          { path: "duyurular/:announcementId", element: <AnnouncementForm /> },
           {
             path: "gorevler",
-            element: <TaskList mode="manage" siteScope="admin" newPath="/admin/gorevler/yeni" />,
+            element: (
+              <TaskList
+                mode="manage"
+                siteScope="admin"
+                newPath="/admin/gorevler/yeni"
+                editBase="/admin/gorevler"
+              />
+            ),
           },
           { path: "gorevler/yeni", element: <TaskForm /> },
+          { path: "gorevler/:taskId", element: <TaskForm /> },
           {
             path: "faaliyet",
             element: (
@@ -86,9 +96,16 @@ export const router = createBrowserRouter([
           { path: "faaliyet/yeni", element: <DailyReportForm /> },
           {
             path: "malzeme",
-            element: <MaterialList siteScope="admin" newPath="/admin/malzeme/yeni" />,
+            element: (
+              <MaterialList
+                siteScope="admin"
+                newPath="/admin/malzeme/yeni"
+                editBase="/admin/malzeme"
+              />
+            ),
           },
           { path: "malzeme/yeni", element: <MaterialForm /> },
+          { path: "malzeme/:materialId", element: <MaterialForm /> },
           {
             path: "talepler",
             element: <RequestList canReview siteScope="admin" newPath={null} />,
@@ -96,6 +113,7 @@ export const router = createBrowserRouter([
           { path: "stok", element: <StockMovementList canWrite siteScope="admin" /> },
           { path: "finans", element: <FinanceList /> },
           { path: "finans/yeni", element: <FinanceForm /> },
+          { path: "finans/:entryId", element: <FinanceForm /> },
           { path: "belgeler", element: <FileList siteScope="admin" /> },
           {
             path: "isg",
@@ -104,6 +122,7 @@ export const router = createBrowserRouter([
               { index: true, element: <Navigate to="kontrol" replace /> },
               { path: "kontrol", element: <ChecklistList siteScope="admin" /> },
               { path: "kontrol/yeni", element: <ChecklistForm /> },
+              { path: "kontrol/:checklistId", element: <ChecklistForm /> },
               { path: "tehlike", element: <HazardList siteScope="admin" /> },
               { path: "tehlike/yeni", element: <HazardForm /> },
               { path: "olay", element: <IncidentList siteScope="admin" /> },
@@ -132,15 +151,25 @@ export const router = createBrowserRouter([
                 canWrite
                 siteScope="member"
                 newPath="/sef/duyurular/yeni"
+                editBase="/sef/duyurular"
               />
             ),
           },
           { path: "duyurular/yeni", element: <AnnouncementForm /> },
+          { path: "duyurular/:announcementId", element: <AnnouncementForm /> },
           {
             path: "gorevler",
-            element: <TaskList mode="manage" siteScope="member" newPath="/sef/gorevler/yeni" />,
+            element: (
+              <TaskList
+                mode="manage"
+                siteScope="member"
+                newPath="/sef/gorevler/yeni"
+                editBase="/sef/gorevler"
+              />
+            ),
           },
           { path: "gorevler/yeni", element: <TaskForm /> },
+          { path: "gorevler/:taskId", element: <TaskForm /> },
           {
             path: "faaliyet",
             element: (
@@ -150,9 +179,16 @@ export const router = createBrowserRouter([
           { path: "faaliyet/yeni", element: <DailyReportForm /> },
           {
             path: "malzeme",
-            element: <MaterialList siteScope="member" newPath="/sef/malzeme/yeni" />,
+            element: (
+              <MaterialList
+                siteScope="member"
+                newPath="/sef/malzeme/yeni"
+                editBase="/sef/malzeme"
+              />
+            ),
           },
           { path: "malzeme/yeni", element: <MaterialForm /> },
+          { path: "malzeme/:materialId", element: <MaterialForm /> },
           {
             path: "talepler",
             element: <RequestList canReview siteScope="member" newPath={null} />,
@@ -166,6 +202,7 @@ export const router = createBrowserRouter([
               { index: true, element: <Navigate to="kontrol" replace /> },
               { path: "kontrol", element: <ChecklistList siteScope="member" /> },
               { path: "kontrol/yeni", element: <ChecklistForm /> },
+              { path: "kontrol/:checklistId", element: <ChecklistForm /> },
               { path: "tehlike", element: <HazardList siteScope="member" /> },
               { path: "tehlike/yeni", element: <HazardForm /> },
               { path: "olay", element: <IncidentList siteScope="member" /> },
@@ -187,7 +224,14 @@ export const router = createBrowserRouter([
           { index: true, element: <Navigate to="gorevler" replace /> },
           {
             path: "gorevler",
-            element: <TaskList mode="own" siteScope="member" newPath="/calisan/gorevler" />,
+            element: (
+              <TaskList
+                mode="own"
+                siteScope="member"
+                newPath="/calisan/gorevler"
+                editBase="/calisan/gorevler"
+              />
+            ),
           },
           {
             path: "duyurular",
@@ -196,6 +240,7 @@ export const router = createBrowserRouter([
                 canWrite={false}
                 siteScope="member"
                 newPath="/calisan/duyurular/yeni"
+                editBase="/calisan/duyurular"
               />
             ),
           },

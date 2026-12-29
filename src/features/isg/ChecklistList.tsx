@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Badge } from "../../components/ui/Badge.tsx";
 import { Button } from "../../components/ui/Button.tsx";
+import { RowConfirm } from "../../components/ui/RowConfirm.tsx";
 import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
 import { DataTable } from "../../components/ui/DataTable.tsx";
 import type { DataTableColumn } from "../../components/ui/DataTable.tsx";
@@ -13,6 +14,7 @@ import {
   CHECKLIST_STATUS_LABEL,
   canManageIsg,
   completeChecklistItem,
+  deleteChecklist,
   isgPath,
   listChecklists,
   updateChecklistStatus,
@@ -31,7 +33,7 @@ const STATUS_OPTIONS = [
 ] as const;
 
 const STATUS_TONE = {
-  acik: "accent",
+  acik: "warning",
   tamamlandi: "success",
 } as const;
 
@@ -115,6 +117,20 @@ export function ChecklistList({ siteScope }: ChecklistListProps) {
     }
   }
 
+  async function onDelete(row: ChecklistListRow) {
+    setPendingId(row.id);
+    setActionError(null);
+    try {
+      await deleteChecklist(row.id, row.siteId);
+      setActionNotice("Kontrol listesi silindi.");
+      setReload((value) => value + 1);
+    } catch (caught) {
+      setActionError(caught instanceof Error ? caught.message : "Kontrol listesi silinemedi.");
+    } finally {
+      setPendingId(null);
+    }
+  }
+
   async function onStatus(row: ChecklistListRow, status: IsgChecklistStatus) {
     setPendingId(row.id);
     setActionError(null);
@@ -129,9 +145,9 @@ export function ChecklistList({ siteScope }: ChecklistListProps) {
     }
   }
 
-  const columns: readonly DataTableColumn<ChecklistListRow>[] = [
+  const columns: DataTableColumn<ChecklistListRow>[] = [
     { key: "site", header: "Şantiye", cell: (row) => row.siteName },
-    { key: "title", header: "Başlık", wrap: true, cell: (row) => row.title },
+    { key: "title", header: "Başlık", wrap: true, cell: (row) => <span className="font-semibold">{row.title}</span> },
     {
       key: "items",
       header: "Maddeler",
@@ -140,21 +156,23 @@ export function ChecklistList({ siteScope }: ChecklistListProps) {
         row.items.length === 0 ? (
           "—"
         ) : (
-          <ul className="flex flex-col gap-4">
+          <ul className="flex flex-col gap-2">
             {row.items.map((item) => (
-              <li key={item.id} className="flex flex-col gap-2">
+              <li key={item.id} className="flex flex-wrap items-center justify-between gap-2">
                 <span>{item.label}</span>
                 {item.isDone ? (
                   <Badge tone="success">Tamamlandı</Badge>
                 ) : (
                   <Button
-                    className="w-full sm:w-auto"
+                    size="sm"
+                    variant="secondary"
+                    icon="check"
                     disabled={pendingId !== null}
                     onClick={() => {
                       void onComplete(item.id, row.siteId);
                     }}
                   >
-                    Tamamlandı
+                    Tamamla
                   </Button>
                 )}
               </li>
@@ -167,8 +185,10 @@ export function ChecklistList({ siteScope }: ChecklistListProps) {
       header: "Durum",
       cell: (row) =>
         manage ? (
-          <ChoiceField
-            id={`liste-durum-${row.id}`}
+          <div className="flex flex-col gap-2 sm:min-w-40">
+            <Badge tone={STATUS_TONE[row.status]}>{CHECKLIST_STATUS_LABEL[row.status]}</Badge>
+            <ChoiceField
+            hideLabel id={`liste-durum-${row.id}`}
             label="Liste durumu"
             value={row.status}
             disabled={pendingId !== null}
@@ -182,11 +202,34 @@ export function ChecklistList({ siteScope }: ChecklistListProps) {
             <option value="acik">{CHECKLIST_STATUS_LABEL.acik}</option>
             <option value="tamamlandi">{CHECKLIST_STATUS_LABEL.tamamlandi}</option>
           </ChoiceField>
+          </div>
         ) : (
           <Badge tone={STATUS_TONE[row.status]}>{CHECKLIST_STATUS_LABEL[row.status]}</Badge>
         ),
     },
   ];
+  if (manage && profile) {
+    const editBase = isgPath(profile.role).checklists;
+    columns.push({
+      key: "action",
+      header: "İşlem",
+      cell: (row) => (
+        <div className="flex flex-wrap gap-2 sm:flex-nowrap">
+          <Button size="sm" icon="pencil" variant="secondary" onClick={() => navigate(`${editBase}/${row.id}`)}>
+            Düzenle
+          </Button>
+          <RowConfirm
+            question={`“${row.title}” listesi silinsin mi? Tamamlanan madde varsa silinmez.`}
+            confirmLabel="Sil"
+            pending={pendingId === row.id}
+            onConfirm={() => {
+              void onDelete(row);
+            }}
+          />
+        </div>
+      ),
+    });
+  }
 
   const newPath = profile && manage ? isgPath(profile.role).checklistNew : null;
 
@@ -212,6 +255,7 @@ export function ChecklistList({ siteScope }: ChecklistListProps) {
       actionNotice={actionNotice}
       onActionNoticeClose={() => setActionNotice(null)}
       actionError={actionError}
+      onActionErrorClose={() => setActionError(null)}
       loading={loading}
       error={error}
       empty={rows.length === 0}

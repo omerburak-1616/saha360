@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
+import { Skeleton } from "../../components/ui/Skeleton.tsx";
+import { PageHeader } from "../../components/ui/PageHeader.tsx";
+import { Alert } from "../../components/ui/Alert.tsx";
 import { Button } from "../../components/ui/Button.tsx";
 import { Card } from "../../components/ui/Card.tsx";
 import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
 import { EmptyState } from "../../components/ui/EmptyState.tsx";
-import { Spinner } from "../../components/ui/Spinner.tsx";
 import { TextArea } from "../../components/ui/TextArea.tsx";
 import { TextField } from "../../components/ui/TextField.tsx";
 import { istanbulToday } from "../../lib/format.ts";
@@ -13,11 +15,18 @@ import { focusFirst } from "../../lib/input.ts";
 import { useSession } from "../auth/session-state.ts";
 import { listSiteChoices } from "../sites/api.ts";
 import type { SiteChoice } from "../sites/api.ts";
-import { createFinanceEntry, parseFinanceForm } from "./api.ts";
+import {
+  createFinanceEntry,
+  parseFinanceForm,
+  readFinanceEntry,
+  updateFinanceEntry,
+} from "./api.ts";
 
 export function FinanceForm() {
   const navigate = useNavigate();
+  const { entryId } = useParams();
   const { profile } = useSession();
+  const editing = Boolean(entryId);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [sites, setSites] = useState<SiteChoice[]>([]);
@@ -37,13 +46,32 @@ export function FinanceForm() {
       return;
     }
     let cancelled = false;
-    void listSiteChoices()
-      .then((result) => {
+    void Promise.all([
+      listSiteChoices(),
+      entryId ? readFinanceEntry(entryId) : Promise.resolve(null),
+    ])
+      .then(([result, record]) => {
         if (cancelled) {
           return;
         }
         setSites(result.rows);
         setHasMoreSites(result.hasMore);
+        if (entryId && !record) {
+          setLoadError("Kayıt bulunamadı.");
+          return;
+        }
+        if (record) {
+          setSiteId(record.siteId);
+          setKind(record.kind);
+          setAmount(String(record.amount).replace(".", ","));
+          setCategory(record.category);
+          setEntryDate(record.entryDate);
+          setNote(record.note);
+          if (!result.rows.some((site) => site.id === record.siteId)) {
+            setSites([{ id: record.siteId, name: "Kayıtlı şantiye" }, ...result.rows]);
+          }
+          return;
+        }
         if (result.rows.length === 1) {
           setSiteId(result.rows[0].id);
         }
@@ -61,13 +89,11 @@ export function FinanceForm() {
     return () => {
       cancelled = true;
     };
-  }, [profile]);
+  }, [entryId, profile]);
 
   if (!profile || profile.role !== "admin") {
     return (
-      <p role="alert" className="text-body text-danger">
-        Bu işlem için yetkiniz yok.
-      </p>
+      <Alert>Bu işlem için yetkiniz yok.</Alert>
     );
   }
 
@@ -91,31 +117,43 @@ export function FinanceForm() {
     setFieldErrors({});
     setPending(true);
     try {
+      if (entryId) {
+        await updateFinanceEntry(entryId, parsed.value);
+        navigate("/admin/finans", {
+          replace: true,
+          state: { notice: "Kayıt güncellendi." },
+        });
+        return;
+      }
       await createFinanceEntry(parsed.value, profile.id);
       navigate("/admin/finans", {
         replace: true,
         state: { notice: parsed.value.kind === "gelir" ? "Gelir kaydedildi." : "Gider kaydedildi." },
       });
     } catch (caught) {
-      setFormError(caught instanceof Error ? caught.message : "Kayıt eklenemedi.");
+      setFormError(
+        caught instanceof Error
+          ? caught.message
+          : editing
+            ? "Kayıt güncellenemedi."
+            : "Kayıt eklenemedi.",
+      );
       setPending(false);
     }
   }
 
   if (loading) {
-    return <Spinner />;
+    return <Skeleton variant="form" />;
   }
   if (loadError) {
     return (
-      <p role="alert" className="text-body text-danger">
-        {loadError}
-      </p>
+      <Alert>{loadError}</Alert>
     );
   }
   if (sites.length === 0) {
     return (
       <div className="flex flex-col gap-section">
-        <h1 className="text-heading font-semibold">Yeni kayıt</h1>
+        <PageHeader title={editing ? "Kaydı düzenle" : "Yeni kayıt"} />
         <EmptyState
           title="Henüz şantiye yok."
           description="Gelir veya gider için önce şantiye ekleyin."
@@ -126,14 +164,12 @@ export function FinanceForm() {
 
   return (
     <div className="flex flex-col gap-section">
-      <h1 className="text-heading font-semibold">Yeni kayıt</h1>
+      <PageHeader title={editing ? "Kaydı düzenle" : "Yeni kayıt"} />
       {formError ? (
-        <p role="alert" className="text-body text-danger">
-          {formError}
-        </p>
+        <Alert>{formError}</Alert>
       ) : null}
       <Card>
-        <form noValidate className="flex max-w-xl flex-col gap-4" onSubmit={onSubmit}>
+        <form noValidate className="form-grid" onSubmit={onSubmit}>
           <ChoiceField
             id="finance-site"
             label="Şantiye"
@@ -164,7 +200,7 @@ export function FinanceForm() {
             <option value="gelir">Gelir</option>
             <option value="gider">Gider</option>
           </ChoiceField>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
             <TextField
               id="finance-amount"
               label="Tutar"
@@ -203,7 +239,7 @@ export function FinanceForm() {
             error={fieldErrors["finance-note"]}
             onChange={(event) => setNote(event.target.value)}
           />
-          <div className="flex flex-col gap-4 sm:flex-row">
+          <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row">
             <Button type="submit" className="w-full sm:w-auto" disabled={pending}>
               {pending ? "Kaydediliyor" : "Kaydet"}
             </Button>

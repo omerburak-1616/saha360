@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { Skeleton } from "../../components/ui/Skeleton.tsx";
+import { PageHeader } from "../../components/ui/PageHeader.tsx";
+import { Alert } from "../../components/ui/Alert.tsx";
 import { Button } from "../../components/ui/Button.tsx";
+import { RowConfirm } from "../../components/ui/RowConfirm.tsx";
 import { Card } from "../../components/ui/Card.tsx";
 import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
-import { Spinner } from "../../components/ui/Spinner.tsx";
 import { TextField } from "../../components/ui/TextField.tsx";
 import { Toast } from "../../components/ui/Toast.tsx";
 import { focusFirst } from "../../lib/input.ts";
@@ -13,11 +16,13 @@ import { listSiteChoices } from "../sites/api.ts";
 import type { SiteChoice } from "../sites/api.ts";
 import {
   linkMember,
-  listLinkedSiteNames,
+  listLinkedSites,
   parsePersonnelForm,
   readPersonnel,
   saveProfile,
+  unlinkMember,
 } from "./api.ts";
+import type { LinkedSite } from "./api.ts";
 
 export function PersonnelForm() {
   const { userId } = useParams();
@@ -34,7 +39,7 @@ export function PersonnelForm() {
   const [siteId, setSiteId] = useState("");
   const [sites, setSites] = useState<SiteChoice[]>([]);
   const [hasMoreSites, setHasMoreSites] = useState(false);
-  const [linkedNames, setLinkedNames] = useState<string[]>([]);
+  const [linkedSites, setLinkedSites] = useState<LinkedSite[]>([]);
   const [linkedHasMore, setLinkedHasMore] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -51,7 +56,7 @@ export function PersonnelForm() {
     void Promise.all([
       listSiteChoices(),
       userId ? readPersonnel(userId) : Promise.resolve(null),
-      userId ? listLinkedSiteNames(userId) : Promise.resolve({ names: [], hasMore: false }),
+      userId ? listLinkedSites(userId) : Promise.resolve({ sites: [], hasMore: false }),
     ])
       .then(([choices, account, links]) => {
         if (cancelled) {
@@ -69,7 +74,7 @@ export function PersonnelForm() {
           setRole(account.role);
           setIsActive(account.isActive);
         }
-        setLinkedNames(links.names);
+        setLinkedSites(links.sites);
         setLinkedHasMore(links.hasMore);
       })
       .catch((caught: unknown) => {
@@ -90,9 +95,7 @@ export function PersonnelForm() {
 
   if (profile?.role !== "admin") {
     return (
-      <p role="alert" className="text-body text-danger">
-        Bu işlem için yetkiniz yok.
-      </p>
+      <Alert>Bu işlem için yetkiniz yok.</Alert>
     );
   }
 
@@ -146,6 +149,27 @@ export function PersonnelForm() {
     }
   }
 
+  async function onUnlink(siteId: string) {
+    if (!userId) {
+      return;
+    }
+    setFormError(null);
+    setNotice(null);
+    setLinking(true);
+    try {
+      await unlinkMember(siteId, userId);
+      const links = await listLinkedSites(userId);
+      setLinkedSites(links.sites);
+      setLinkedHasMore(links.hasMore);
+      setNoticeTone("success");
+      setNotice("Şantiye bağı kaldırıldı.");
+    } catch (caught) {
+      setFormError(caught instanceof Error ? caught.message : "Şantiye bağı kaldırılamadı.");
+    } finally {
+      setLinking(false);
+    }
+  }
+
   async function onLink() {
     if (!userId) {
       return;
@@ -161,8 +185,8 @@ export function PersonnelForm() {
     setLinking(true);
     try {
       await linkMember(siteId, userId);
-      const links = await listLinkedSiteNames(userId);
-      setLinkedNames(links.names);
+      const links = await listLinkedSites(userId);
+      setLinkedSites(links.sites);
       setLinkedHasMore(links.hasMore);
       setNoticeTone("success");
       setNotice("Şantiyeye bağlandı.");
@@ -175,31 +199,25 @@ export function PersonnelForm() {
   }
 
   if (loading) {
-    return <Spinner />;
+    return <Skeleton variant="form" />;
   }
   if (loadError) {
     return (
-      <p role="alert" className="text-body text-danger">
-        {loadError}
-      </p>
+      <Alert>{loadError}</Alert>
     );
   }
 
   return (
     <div className="flex flex-col gap-section">
-      <h1 className="text-heading font-semibold">
-        {editing ? "Personeli düzenle" : "Hesap bağla"}
-      </h1>
+      <PageHeader title={editing ? "Personeli düzenle" : "Hesap bağla"} />
       {notice ? (
         <Toast tone={noticeTone} message={notice} onClose={() => setNotice(null)} />
       ) : null}
       {formError ? (
-        <p role="alert" className="text-body text-danger">
-          {formError}
-        </p>
+        <Alert>{formError}</Alert>
       ) : null}
       <Card>
-        <form noValidate className="flex max-w-xl flex-col gap-4" onSubmit={onSubmit}>
+        <form noValidate className="form-grid" onSubmit={onSubmit}>
           {editing ? (
             <p className="text-body">
               <span className="font-semibold">Hesap kimliği: </span>
@@ -240,11 +258,11 @@ export function PersonnelForm() {
             <option value="santiye_sefi">Şantiye şefi</option>
             <option value="calisan">Çalışan</option>
           </ChoiceField>
-          <div className="flex items-start gap-2">
+          <div className="flex items-start gap-3 rounded-card bg-canvas p-3">
             <input
               id="person-active"
               type="checkbox"
-              className="mt-1 size-4"
+              className="mt-1 size-5 shrink-0 cursor-pointer accent-accent"
               checked={isActive}
               onChange={(event) => setIsActive(event.target.checked)}
             />
@@ -275,7 +293,7 @@ export function PersonnelForm() {
           {hasMoreSites ? (
             <p className="text-helper text-muted">Listede ilk 20 şantiye vardır.</p>
           ) : null}
-          <div className="flex flex-col gap-4 sm:flex-row">
+          <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row">
             <Button type="submit" className="w-full sm:w-auto" disabled={pending || linking}>
               {pending ? "Kaydediliyor" : "Kaydet"}
             </Button>
@@ -291,14 +309,27 @@ export function PersonnelForm() {
         </form>
       </Card>
       {editing ? (
-        <Card>
-          <h2 className="mb-4 text-body font-semibold">Şantiye üyeliği</h2>
+        <Card title="Şantiye üyeliği">
           <div className="flex max-w-xl flex-col gap-4">
             <p className="text-body">
-              {linkedNames.length === 0
-                ? "Bağlı şantiye yok."
-                : `Bağlı şantiyeler: ${linkedNames.join(", ")}`}
+              {linkedSites.length === 0 ? "Bağlı şantiye yok." : "Bağlı şantiyeler"}
             </p>
+            {linkedSites.map((site) => (
+              <div
+                key={site.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-canvas px-4 py-2"
+              >
+                <p className="text-body">{site.name}</p>
+                <RowConfirm
+                  question={`“${site.name}” bağı kaldırılsın mı? Hesap ve geçmiş kayıtlar durur.`}
+                  confirmLabel="Bağı kaldır"
+                  pending={linking || pending}
+                  onConfirm={() => {
+                    void onUnlink(site.id);
+                  }}
+                />
+              </div>
+            ))}
             {linkedHasMore ? (
               <p className="text-helper text-muted">İlk 20 bağ gösterilir.</p>
             ) : null}

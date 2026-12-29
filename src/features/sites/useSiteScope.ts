@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { isUuid } from "../../lib/input.ts";
 import { readPage } from "../../lib/pagination.ts";
 import { listSiteChoices } from "./api.ts";
@@ -21,6 +21,7 @@ export type SiteScope = {
 
 export function useSiteScope(mode: SiteScopeMode): SiteScope {
   const [params, setParams] = useSearchParams();
+  const { state: locationState } = useLocation();
   const [sites, setSites] = useState<SiteChoice[]>([]);
   const [hasMoreSites, setHasMoreSites] = useState(false);
   const [sitesLoading, setSitesLoading] = useState(true);
@@ -65,8 +66,9 @@ export function useSiteScope(mode: SiteScopeMode): SiteScope {
     const next = new URLSearchParams(params);
     next.set("santiye", sites[0].id);
     next.delete("sayfa");
-    setParams(next, { replace: true });
-  }, [mode, paramSite, params, setParams, sites, sitesError, sitesLoading]);
+    // Kayıt sonrası taşınan bildirim, şantiye adrese eklenirken kaybolmasın.
+    setParams(next, { replace: true, state: locationState });
+  }, [locationState, mode, paramSite, params, setParams, sites, sitesError, sitesLoading]);
 
   const page = readPage(params);
   let siteId: string | null | undefined;

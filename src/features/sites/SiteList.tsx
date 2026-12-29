@@ -1,16 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Skeleton } from "../../components/ui/Skeleton.tsx";
+import { PageHeader } from "../../components/ui/PageHeader.tsx";
+import { Alert } from "../../components/ui/Alert.tsx";
 import { Badge } from "../../components/ui/Badge.tsx";
 import { Button } from "../../components/ui/Button.tsx";
+import { RowConfirm } from "../../components/ui/RowConfirm.tsx";
 import { DataTable } from "../../components/ui/DataTable.tsx";
 import type { DataTableColumn } from "../../components/ui/DataTable.tsx";
 import { EmptyState } from "../../components/ui/EmptyState.tsx";
 import { ListPager } from "../../components/ui/ListPager.tsx";
-import { Spinner } from "../../components/ui/Spinner.tsx";
 import { Toast } from "../../components/ui/Toast.tsx";
 import { readPage } from "../../lib/pagination.ts";
 import type { SiteRow, SiteStatus } from "../../types/database.ts";
-import { SITE_STATUS_LABEL, formatSiteDate, listSites } from "./api.ts";
+import { SITE_STATUS_LABEL, deleteSite, formatSiteDate, listSites } from "./api.ts";
 
 const STATUS_TONE: Record<SiteStatus, "neutral" | "accent" | "success"> = {
   planli: "neutral",
@@ -24,6 +27,7 @@ type SiteListProps = {
 
 type SiteLoad = {
   page: number;
+  reload: number;
   rows: SiteRow[];
   hasMore: boolean;
   error: string | null;
@@ -36,7 +40,11 @@ export function SiteList({ canManage }: SiteListProps) {
   const page = readPage(params);
   const notice = (location.state as { notice?: string } | null)?.notice ?? null;
   const [load, setLoad] = useState<SiteLoad | null>(null);
-  const ready = load?.page === page;
+  const [reload, setReload] = useState(0);
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const ready = load?.page === page && load.reload === reload;
   const loading = !ready;
   const rows = ready ? load.rows : [];
   const hasMore = ready ? load.hasMore : false;
@@ -49,7 +57,7 @@ export function SiteList({ canManage }: SiteListProps) {
         if (cancelled) {
           return;
         }
-        setLoad({ page, rows: result.rows, hasMore: result.hasMore, error: null });
+        setLoad({ page, reload, rows: result.rows, hasMore: result.hasMore, error: null });
       })
       .catch((caught: unknown) => {
         if (cancelled) {
@@ -57,6 +65,7 @@ export function SiteList({ canManage }: SiteListProps) {
         }
         setLoad({
           page,
+          reload,
           rows: [],
           hasMore: false,
           error: caught instanceof Error ? caught.message : "Şantiyeler alınamadı.",
@@ -65,11 +74,25 @@ export function SiteList({ canManage }: SiteListProps) {
     return () => {
       cancelled = true;
     };
-  }, [page]);
+  }, [page, reload]);
+
+  async function onDelete(id: string) {
+    setPendingId(id);
+    setActionError(null);
+    try {
+      await deleteSite(id);
+      setActionNotice("Şantiye silindi.");
+      setReload((value) => value + 1);
+    } catch (caught) {
+      setActionError(caught instanceof Error ? caught.message : "Şantiye silinemedi.");
+    } finally {
+      setPendingId(null);
+    }
+  }
 
   const columns = useMemo<readonly DataTableColumn<SiteRow>[]>(() => {
     const base: DataTableColumn<SiteRow>[] = [
-      { key: "name", header: "Ad", cell: (row) => row.name },
+      { key: "name", header: "Ad", cell: (row) => <span className="font-semibold">{row.name}</span> },
       {
         key: "location",
         header: "Konum",
@@ -97,16 +120,28 @@ export function SiteList({ canManage }: SiteListProps) {
         key: "action",
         header: "İşlem",
         cell: (row) => (
-          <Button
-            variant="secondary"
-            onClick={() => navigate(`/admin/santiyeler/${row.id}`)}
-          >
-            Düzenle
-          </Button>
+          <div className="flex flex-wrap gap-2 sm:flex-nowrap">
+            <Button
+              size="sm"
+              icon="pencil"
+              variant="secondary"
+              onClick={() => navigate(`/admin/santiyeler/${row.id}`)}
+            >
+              Düzenle
+            </Button>
+            <RowConfirm
+              question={`“${row.name}” şantiyesi silinsin mi? İlişkili kayıt varsa silinmez.`}
+              confirmLabel="Sil"
+              pending={pendingId === row.id}
+              onConfirm={() => {
+                void onDelete(row.id);
+              }}
+            />
+          </div>
         ),
       },
     ];
-  }, [canManage, navigate]);
+  }, [canManage, navigate, pendingId]);
 
   function setPage(nextPage: number) {
     const next = new URLSearchParams(params);
@@ -120,8 +155,7 @@ export function SiteList({ canManage }: SiteListProps) {
 
   return (
     <div className="flex flex-col gap-section">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-heading font-semibold">Şantiyeler</h1>
+      <PageHeader title="Şantiyeler" description="Şantiyelerin konumu, durumu ve başlangıç tarihi.">
         {canManage ? (
           <Button
             className="w-full sm:w-auto"
@@ -130,7 +164,7 @@ export function SiteList({ canManage }: SiteListProps) {
             Yeni şantiye
           </Button>
         ) : null}
-      </div>
+      </PageHeader>
       {notice ? (
         <Toast
           tone="success"
@@ -138,12 +172,16 @@ export function SiteList({ canManage }: SiteListProps) {
           onClose={() => navigate(location.pathname, { replace: true })}
         />
       ) : null}
+      {actionNotice ? (
+        <Toast tone="success" message={actionNotice} onClose={() => setActionNotice(null)} />
+      ) : null}
+      {actionError ? (
+        <Toast tone="danger" message={actionError} onClose={() => setActionError(null)} />
+      ) : null}
       {loading ? (
-        <Spinner />
+        <Skeleton />
       ) : error ? (
-        <p role="alert" className="text-body text-danger">
-          {error}
-        </p>
+        <Alert>{error}</Alert>
       ) : rows.length === 0 ? (
         <EmptyState
           title="Henüz şantiye yok."
@@ -151,6 +189,13 @@ export function SiteList({ canManage }: SiteListProps) {
             canManage
               ? "Yeni şantiye ekleyin."
               : "Size bağlı şantiye burada görünür."
+          }
+          action={
+            canManage ? (
+                <Button icon="plus" onClick={() => navigate("/admin/santiyeler/yeni")}>
+                  Yeni şantiye
+                </Button>
+            ) : undefined
           }
         />
       ) : (

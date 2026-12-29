@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { Skeleton } from "../../components/ui/Skeleton.tsx";
+import { PageHeader } from "../../components/ui/PageHeader.tsx";
+import { Alert } from "../../components/ui/Alert.tsx";
 import { Button } from "../../components/ui/Button.tsx";
 import { Card } from "../../components/ui/Card.tsx";
 import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
-import { Spinner } from "../../components/ui/Spinner.tsx";
 import { TextArea } from "../../components/ui/TextArea.tsx";
 import { TextField } from "../../components/ui/TextField.tsx";
 import { focusFirst } from "../../lib/input.ts";
@@ -65,9 +67,7 @@ export function SiteForm() {
 
   if (profile?.role !== "admin") {
     return (
-      <p role="alert" className="text-body text-danger">
-        Bu işlem için yetkiniz yok.
-      </p>
+      <Alert>Bu işlem için yetkiniz yok.</Alert>
     );
   }
 
@@ -95,28 +95,22 @@ export function SiteForm() {
   }
 
   if (loading) {
-    return <Spinner />;
+    return <Skeleton variant="form" />;
   }
   if (loadError) {
     return (
-      <p role="alert" className="text-body text-danger">
-        {loadError}
-      </p>
+      <Alert>{loadError}</Alert>
     );
   }
 
   return (
     <div className="flex flex-col gap-section">
-      <h1 className="text-heading font-semibold">
-        {editing ? "Şantiyeyi düzenle" : "Yeni şantiye"}
-      </h1>
+      <PageHeader title={editing ? "Şantiyeyi düzenle" : "Yeni şantiye"} />
       {formError ? (
-        <p role="alert" className="text-body text-danger">
-          {formError}
-        </p>
+        <Alert>{formError}</Alert>
       ) : null}
       <Card>
-        <form noValidate className="flex max-w-xl flex-col gap-4" onSubmit={onSubmit}>
+        <form noValidate className="form-grid" onSubmit={onSubmit}>
           <TextField
             id="site-name"
             label="Ad"
@@ -163,7 +157,7 @@ export function SiteForm() {
             error={fieldErrors["site-description"]}
             onChange={(event) => setDescription(event.target.value)}
           />
-          <div className="flex flex-col gap-4 sm:flex-row">
+          <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row">
             <Button type="submit" className="w-full sm:w-auto" disabled={pending}>
               {pending ? "Kaydediliyor" : "Kaydet"}
             </Button>

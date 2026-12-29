@@ -189,6 +189,33 @@ export async function uploadDocument(
   }
 }
 
+export async function deleteDocument(row: {
+  id: string;
+  siteId: string;
+  storagePath: string;
+}): Promise<void> {
+  if (!isUuid(row.id) || !isUuid(row.siteId) || !row.storagePath.startsWith(`${row.siteId}/`)) {
+    throw new Error("Kayıt bulunamadı.");
+  }
+  const { data, error } = await supabase
+    .from("documents")
+    .delete()
+    .eq("id", row.id)
+    .eq("site_id", row.siteId)
+    .select("id")
+    .maybeSingle();
+  if (error) {
+    throw userError(error, "Belge silinemedi.");
+  }
+  if (!data) {
+    throw new Error("Kayıt bulunamadı.");
+  }
+  const removed = await supabase.storage.from("site-files").remove([row.storagePath]);
+  if (removed.error) {
+    throw userError(removed.error, "Belge kaydı silindi. Dosya deposundan kaldırılamadı.");
+  }
+}
+
 export async function openDocument(row: {
   siteId: string;
   storagePath: string;

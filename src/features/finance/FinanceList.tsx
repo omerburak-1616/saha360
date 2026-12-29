@@ -1,19 +1,29 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Skeleton } from "../../components/ui/Skeleton.tsx";
+import { StatCard } from "../../components/ui/StatCard.tsx";
+import { PageHeader } from "../../components/ui/PageHeader.tsx";
+import { FilterBar } from "../../components/ui/FilterBar.tsx";
+import { Alert } from "../../components/ui/Alert.tsx";
 import { Badge } from "../../components/ui/Badge.tsx";
 import { Button } from "../../components/ui/Button.tsx";
+import { RowConfirm } from "../../components/ui/RowConfirm.tsx";
 import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
 import { DataTable } from "../../components/ui/DataTable.tsx";
 import type { DataTableColumn } from "../../components/ui/DataTable.tsx";
 import { EmptyState } from "../../components/ui/EmptyState.tsx";
 import { ListPager } from "../../components/ui/ListPager.tsx";
-import { Spinner } from "../../components/ui/Spinner.tsx";
 import { TextField } from "../../components/ui/TextField.tsx";
 import { Toast } from "../../components/ui/Toast.tsx";
 import { formatTrDate, formatTrMoney } from "../../lib/format.ts";
 import { isIsoDate } from "../../lib/input.ts";
 import { useSiteScope } from "../sites/useSiteScope.ts";
-import { FINANCE_KIND_LABEL, listFinanceEntries, sumFinanceEntries } from "./api.ts";
+import {
+  FINANCE_KIND_LABEL,
+  deleteFinanceEntry,
+  listFinanceEntries,
+  sumFinanceEntries,
+} from "./api.ts";
 import type { FinanceListRow } from "./api.ts";
 
 type FinanceLoad = {
@@ -25,31 +35,6 @@ type FinanceLoad = {
   truncated: boolean;
   error: string | null;
 };
-
-const columns: readonly DataTableColumn<FinanceListRow>[] = [
-  {
-    key: "date",
-    header: "Tarih",
-    cell: (row) => <span className="whitespace-nowrap">{formatTrDate(row.entryDate)}</span>,
-  },
-  { key: "site", header: "Şantiye", cell: (row) => row.siteName },
-  {
-    key: "kind",
-    header: "Tür",
-    cell: (row) => (
-      <Badge tone={row.kind === "gelir" ? "success" : "danger"}>
-        {FINANCE_KIND_LABEL[row.kind]}
-      </Badge>
-    ),
-  },
-  { key: "category", header: "Kategori", cell: (row) => row.category },
-  {
-    key: "amount",
-    header: "Tutar",
-    cell: (row) => <span className="whitespace-nowrap">{formatTrMoney(row.amount)}</span>,
-  },
-  { key: "note", header: "Not", wrap: true, cell: (row) => row.note || "—" },
-];
 
 function dateError(from: string, to: string): string | null {
   if (from !== "" && !isIsoDate(from)) {
@@ -74,8 +59,12 @@ export function FinanceList() {
   const to = params.get("bitis") ?? "";
   const rangeError = dateError(from, to);
   const [load, setLoad] = useState<FinanceLoad | null>(null);
+  const [reload, setReload] = useState(0);
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const listActive = scope.siteId !== undefined && rangeError === null;
-  const queryKey = listActive ? `${scope.siteId ?? ""}|${from}|${to}|${scope.page}` : "";
+  const queryKey = listActive ? `${scope.siteId ?? ""}|${from}|${to}|${scope.page}|${reload}` : "";
   const matched = load !== null && load.key === queryKey ? load : null;
   const loading = listActive && matched === null;
   const rows = matched?.rows ?? [];
@@ -127,6 +116,65 @@ export function FinanceList() {
     };
   }, [from, listActive, queryKey, scope.page, scope.siteId, to]);
 
+  async function onDelete(id: string) {
+    setPendingId(id);
+    setActionError(null);
+    try {
+      await deleteFinanceEntry(id);
+      setActionNotice("Kayıt silindi.");
+      setReload((value) => value + 1);
+    } catch (caught) {
+      setActionError(caught instanceof Error ? caught.message : "Kayıt silinemedi.");
+    } finally {
+      setPendingId(null);
+    }
+  }
+
+  const columns: readonly DataTableColumn<FinanceListRow>[] = [
+    {
+      key: "date",
+      header: "Tarih",
+      cell: (row) => <span className="whitespace-nowrap">{formatTrDate(row.entryDate)}</span>,
+    },
+    { key: "site", header: "Şantiye", cell: (row) => row.siteName },
+    {
+      key: "kind",
+      header: "Tür",
+      cell: (row) => (
+        <Badge tone={row.kind === "gelir" ? "success" : "danger"}>
+          {FINANCE_KIND_LABEL[row.kind]}
+        </Badge>
+      ),
+    },
+    { key: "category", header: "Kategori", cell: (row) => row.category },
+    {
+      key: "amount",
+      header: "Tutar",
+      align: "right",
+      cell: (row) => <span className="font-semibold tabular-nums">{formatTrMoney(row.amount)}</span>,
+    },
+    { key: "note", header: "Not", wrap: true, cell: (row) => row.note || "—" },
+    {
+      key: "action",
+      header: "İşlem",
+      cell: (row) => (
+        <div className="flex flex-wrap gap-2 sm:flex-nowrap">
+          <Button size="sm" icon="pencil" variant="secondary" onClick={() => navigate(`/admin/finans/${row.id}`)}>
+            Düzenle
+          </Button>
+          <RowConfirm
+            question={`${FINANCE_KIND_LABEL[row.kind]} kaydı silinsin mi?`}
+            confirmLabel="Sil"
+            pending={pendingId === row.id}
+            onConfirm={() => {
+              void onDelete(row.id);
+            }}
+          />
+        </div>
+      ),
+    },
+  ];
+
   function setRange(nextFrom: string, nextTo: string) {
     const next = new URLSearchParams(params);
     if (nextFrom === "") {
@@ -147,12 +195,11 @@ export function FinanceList() {
 
   return (
     <div className="flex flex-col gap-section">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-heading font-semibold">Gelir-Gider</h1>
-        <Button className="w-full sm:w-auto" onClick={() => navigate("/admin/finans/yeni")}>
+      <PageHeader title="Gelir-Gider" description="Şantiyelerin gelir ve gider kayıtları.">
+        <Button icon="plus" className="w-full sm:w-auto" onClick={() => navigate("/admin/finans/yeni")}>
           Yeni kayıt
         </Button>
-      </div>
+      </PageHeader>
       {notice ? (
         <Toast
           tone="success"
@@ -160,12 +207,16 @@ export function FinanceList() {
           onClose={() => navigate(location.pathname + location.search, { replace: true })}
         />
       ) : null}
+      {actionNotice ? (
+        <Toast tone="success" message={actionNotice} onClose={() => setActionNotice(null)} />
+      ) : null}
+      {actionError ? (
+        <Toast tone="danger" message={actionError} onClose={() => setActionError(null)} />
+      ) : null}
       {scope.sitesError ? (
-        <p role="alert" className="text-body text-danger">
-          {scope.sitesError}
-        </p>
+        <Alert>{scope.sitesError}</Alert>
       ) : waiting ? (
-        <Spinner />
+        <Skeleton />
       ) : scope.sites.length === 0 ? (
         <EmptyState
           title="Henüz şantiye yok."
@@ -173,7 +224,7 @@ export function FinanceList() {
         />
       ) : (
         <>
-          <div className="grid max-w-xl gap-4">
+          <FilterBar>
             {scope.sites.length > 0 ? (
               <ChoiceField
                 id="finans-santiye"
@@ -189,7 +240,7 @@ export function FinanceList() {
                 ))}
               </ChoiceField>
             ) : null}
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:col-span-2 sm:grid-cols-2">
               <TextField
                 id="finans-baslangic"
                 label="Başlangıç"
@@ -206,31 +257,29 @@ export function FinanceList() {
                 onChange={(event) => setRange(from, event.target.value)}
               />
             </div>
-          </div>
+          </FilterBar>
           {scope.hasMoreSites ? (
             <p className="text-helper text-muted">Listede ilk 20 şantiye vardır.</p>
           ) : null}
           {rangeError ? null : loading ? (
-            <Spinner />
+            <Skeleton />
           ) : error ? (
-            <p role="alert" className="text-body text-danger">
-              {error}
-            </p>
+            <Alert>{error}</Alert>
           ) : (
             <>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <p className="text-body">
-                  Gelir toplamı{" "}
-                  <span className="font-semibold text-success">
-                    {formatTrMoney(matched?.income ?? 0)}
-                  </span>
-                </p>
-                <p className="text-body">
-                  Gider toplamı{" "}
-                  <span className="font-semibold text-danger">
-                    {formatTrMoney(matched?.expense ?? 0)}
-                  </span>
-                </p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <StatCard
+                  label="Gelir toplamı"
+                  icon="arrowDown"
+                  tone="success"
+                  value={formatTrMoney(matched?.income ?? 0)}
+                />
+                <StatCard
+                  label="Gider toplamı"
+                  icon="arrowUp"
+                  tone="danger"
+                  value={formatTrMoney(matched?.expense ?? 0)}
+                />
               </div>
               {matched?.truncated ? (
                 <p className="text-helper text-muted">Toplam ilk 1000 kaydı kapsar.</p>
@@ -239,6 +288,11 @@ export function FinanceList() {
                 <EmptyState
                   title="Bu aralıkta kayıt yok."
                   description="Tür, tutar, kategori, tarih ve şantiye ile yeni kayıt ekleyin."
+                  action={
+                <Button icon="plus" onClick={() => navigate("/admin/finans/yeni")}>
+                  Yeni kayıt
+                </Button>
+                  }
                 />
               ) : (
                 <>

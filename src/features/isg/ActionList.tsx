@@ -31,7 +31,7 @@ const STATUS_OPTIONS = [
 ] as const;
 
 const STATUS_TONE = {
-  bekliyor: "neutral",
+  bekliyor: "warning",
   devam: "accent",
   tamamlandi: "success",
 } as const;
@@ -127,7 +127,7 @@ export function ActionList({ siteScope }: ActionListProps) {
 
   const columns: readonly DataTableColumn<ActionListRow>[] = [
     { key: "site", header: "Şantiye", cell: (row) => row.siteName },
-    { key: "title", header: "Başlık", wrap: true, cell: (row) => row.title },
+    { key: "title", header: "Başlık", wrap: true, cell: (row) => <span className="font-semibold">{row.title}</span> },
     { key: "source", header: "İlişki", wrap: true, cell: (row) => row.sourceLabel },
     { key: "assignee", header: "Atanan", cell: (row) => row.assigneeName },
     { key: "due", header: "Son tarih", cell: (row) => formatTrDate(row.dueDate) },
@@ -140,8 +140,10 @@ export function ActionList({ siteScope }: ActionListProps) {
           return <Badge tone={STATUS_TONE[row.status]}>{ACTION_STATUS_LABEL[row.status]}</Badge>;
         }
         return (
-          <ChoiceField
-            id={`is-durum-${row.id}`}
+          <div className="flex flex-col gap-2 sm:min-w-40">
+            <Badge tone={STATUS_TONE[row.status]}>{ACTION_STATUS_LABEL[row.status]}</Badge>
+            <ChoiceField
+            hideLabel id={`is-durum-${row.id}`}
             label="İş durumu"
             value={row.status}
             disabled={pendingId !== null}
@@ -157,6 +159,7 @@ export function ActionList({ siteScope }: ActionListProps) {
               </option>
             ))}
           </ChoiceField>
+          </div>
         );
       },
     },
@@ -186,6 +189,7 @@ export function ActionList({ siteScope }: ActionListProps) {
       actionNotice={actionNotice}
       onActionNoticeClose={() => setActionNotice(null)}
       actionError={actionError}
+      onActionErrorClose={() => setActionError(null)}
       loading={loading}
       error={error}
       empty={rows.length === 0}

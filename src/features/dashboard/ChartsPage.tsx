@@ -3,15 +3,20 @@ import type { ReactNode } from "react";
 import {
   Bar,
   BarChart,
+  CartesianGrid,
   Legend,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
+import { Alert } from "../../components/ui/Alert.tsx";
+import { Card } from "../../components/ui/Card.tsx";
 import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
-import { Spinner } from "../../components/ui/Spinner.tsx";
+import { EmptyState } from "../../components/ui/EmptyState.tsx";
+import { Skeleton } from "../../components/ui/Skeleton.tsx";
 import { formatTrDate, formatTrMoney, formatTrNumber } from "../../lib/format.ts";
+import { useTheme } from "../../lib/theme.ts";
 import { useSiteScope } from "../sites/useSiteScope.ts";
 import { loadCharts } from "./api.ts";
 import type { ChartData } from "./api.ts";
@@ -22,13 +27,29 @@ type ChartLoad = {
   error: string | null;
 };
 
-function chartPalette(): { income: string; expense: string; neutral: string } {
+type Palette = Record<
+  "accent" | "success" | "warning" | "danger" | "muted" | "line" | "surface" | "ink",
+  string
+>;
+
+const PALETTE_KEYS = [
+  "accent",
+  "success",
+  "warning",
+  "danger",
+  "muted",
+  "line",
+  "surface",
+  "ink",
+] as const;
+
+function chartPalette(): Palette {
   const styles = getComputedStyle(document.documentElement);
-  return {
-    income: styles.getPropertyValue("--color-success").trim() || "#3f6212",
-    expense: styles.getPropertyValue("--color-danger").trim() || "#9f1239",
-    neutral: styles.getPropertyValue("--color-muted").trim() || "#5c564c",
-  };
+  const palette = {} as Palette;
+  for (const key of PALETTE_KEYS) {
+    palette[key] = styles.getPropertyValue(`--color-${key}`).trim();
+  }
+  return palette;
 }
 
 function hasTaskData(data: ChartData): boolean {
@@ -42,14 +63,28 @@ function hasFinanceData(data: ChartData): boolean {
 function ChartScroll({ children }: { children: ReactNode }) {
   return (
     <div className="max-w-full min-w-0 overflow-x-auto">
-      <div className="h-72 w-[36rem] sm:w-full">{children}</div>
+      <div className="h-72 min-w-[28rem]">{children}</div>
     </div>
   );
 }
 
+function ChartValues({ values }: { values: readonly { key: string; text: string }[] }) {
+  return (
+    <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-helper text-muted">
+      {values.map((value) => (
+        <li key={value.key}>{value.text}</li>
+      ))}
+    </ul>
+  );
+}
+
+function NoData() {
+  return <p className="text-body text-muted">Bu aralıkta kayıt yok.</p>;
+}
+
 export function ChartsPage() {
   const scope = useSiteScope("admin");
-  const palette = useMemo(() => chartPalette(), []);
+  const { resolved } = useTheme();
   const [load, setLoad] = useState<ChartLoad | null>(null);
   const siteId = typeof scope.siteId === "string" ? scope.siteId : null;
   const matched = load !== null && load.key === siteId ? load : null;
@@ -88,26 +123,16 @@ export function ChartsPage() {
     };
   }, [siteId]);
 
-  const axis = { stroke: palette.neutral, fontSize: 14 };
-
   return (
     <section className="flex min-w-0 flex-col gap-section">
-      <h2 className="text-heading font-semibold">Grafikler</h2>
-      {scope.sitesError ? (
-        <p role="alert" className="text-body text-danger">
-          {scope.sitesError}
-        </p>
-      ) : scope.sitesLoading || scope.siteId === undefined ? (
-        <Spinner />
-      ) : scope.sites.length === 0 ? (
-        <p className="text-body text-muted">Grafik için önce şantiye ekleyin.</p>
-      ) : (
-        <>
-          <div className="max-w-xl">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <h2 className="text-heading font-semibold text-navy">Grafikler</h2>
+        {siteId ? (
+          <div className="w-full sm:w-72">
             <ChoiceField
               id="grafik-santiye"
               label="Şantiye"
-              value={scope.siteId ?? ""}
+              value={siteId}
               onChange={(event) => scope.setSite(event.target.value)}
             >
               {scope.sites.map((site) => (
@@ -117,109 +142,25 @@ export function ChartsPage() {
               ))}
             </ChoiceField>
           </div>
+        ) : null}
+      </div>
+      {scope.sitesError ? (
+        <Alert>{scope.sitesError}</Alert>
+      ) : scope.sitesLoading || scope.siteId === undefined ? (
+        <Skeleton />
+      ) : scope.sites.length === 0 ? (
+        <EmptyState title="Henüz şantiye yok." description="Grafik için önce şantiye ekleyin." />
+      ) : (
+        <>
           {scope.hasMoreSites ? (
             <p className="text-helper text-muted">Listede ilk 20 şantiye vardır.</p>
           ) : null}
           {!matched ? (
-            <Spinner />
+            <Skeleton />
           ) : matched.error ? (
-            <p role="alert" className="text-body text-danger">
-              {matched.error}
-            </p>
+            <Alert>{matched.error}</Alert>
           ) : matched.data ? (
-            <div className="flex min-w-0 flex-col gap-section">
-              <ChartBlock title="Görev durumları">
-                {hasTaskData(matched.data) ? (
-                  <>
-                    <ChartScroll>
-                      <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={matched.data.tasks}>
-                          <XAxis dataKey="label" tick={axis} />
-                          <YAxis allowDecimals={false} tick={axis} width={48} />
-                          <Tooltip formatter={(value) => formatTrNumber(Number(value))} />
-                          <Bar dataKey="count" name="Görev" fill={palette.neutral} />
-                        </BarChart>
-                      </ResponsiveContainer>
-                    </ChartScroll>
-                    <ul className="mt-4 text-helper text-muted">
-                      {matched.data.tasks.map((point) => (
-                        <li key={point.label}>
-                          {point.label}: {formatTrNumber(point.count)}
-                        </li>
-                      ))}
-                    </ul>
-                    {matched.data.tasksTruncated ? (
-                      <p className="mt-2 text-helper text-muted">Grafik ilk 1000 görevi sayar.</p>
-                    ) : null}
-                  </>
-                ) : (
-                  <p className="text-body">Bu aralıkta kayıt yok.</p>
-                )}
-              </ChartBlock>
-              <ChartBlock title="Stoktaki malzeme">
-                {matched.data.stock.length > 0 ? (
-                  <>
-                    <ChartScroll>
-                      <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={matched.data.stock}>
-                          <XAxis dataKey="name" tick={axis} interval={0} />
-                          <YAxis tick={axis} width={56} />
-                          <Tooltip formatter={(value) => formatTrNumber(Number(value))} />
-                          <Bar dataKey="quantity" name="Miktar" fill={palette.neutral} />
-                        </BarChart>
-                      </ResponsiveContainer>
-                    </ChartScroll>
-                    <ul className="mt-4 text-helper text-muted">
-                      {matched.data.stock.map((point, index) => (
-                        <li key={`${point.name}-${index}`}>
-                          {point.name}: {formatTrNumber(point.quantity)}
-                        </li>
-                      ))}
-                    </ul>
-                    {matched.data.stockTruncated ? (
-                      <p className="mt-2 text-helper text-muted">
-                        Grafikte miktarı en yüksek 20 malzeme vardır.
-                      </p>
-                    ) : null}
-                  </>
-                ) : (
-                  <p className="text-body">Bu aralıkta kayıt yok.</p>
-                )}
-              </ChartBlock>
-              <ChartBlock
-                title={`Son 6 ay gelir-gider (${formatTrDate(matched.data.startDate)} – ${formatTrDate(matched.data.endDate)})`}
-              >
-                {hasFinanceData(matched.data) ? (
-                  <>
-                    <ChartScroll>
-                      <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={matched.data.months}>
-                          <XAxis dataKey="label" tick={axis} />
-                          <YAxis tick={axis} width={72} />
-                          <Tooltip formatter={(value) => formatTrMoney(Number(value))} />
-                          <Legend />
-                          <Bar dataKey="gelir" name="Gelir" fill={palette.income} />
-                          <Bar dataKey="gider" name="Gider" fill={palette.expense} />
-                        </BarChart>
-                      </ResponsiveContainer>
-                    </ChartScroll>
-                    <ul className="mt-4 text-helper text-muted">
-                      {matched.data.months.map((point) => (
-                        <li key={point.label}>
-                          {point.label}: gelir {formatTrMoney(point.gelir)}, gider{" "}
-                          {formatTrMoney(point.gider)}
-                        </li>
-                      ))}
-                    </ul>
-                    {matched.data.financeTruncated ? (
-                      <p className="mt-2 text-helper text-muted">Grafik ilk 1000 kaydı toplar.</p>
-                    ) : null}
-                  </>
-                ) : (
-                  <p className="text-body">Bu aralıkta kayıt yok.</p>
-                )}
-              </ChartBlock>
-            </div>
+            <Charts key={resolved} data={matched.data} />
           ) : null}
         </>
       )}
@@ -227,11 +168,154 @@ export function ChartsPage() {
   );
 }
 
-function ChartBlock({ title, children }: { title: string; children: ReactNode }) {
+// Tema değişince yeniden kurulur; renkler o anki belirteçlerden okunur.
+function Charts({ data }: { data: ChartData }) {
+  const palette = useMemo(() => chartPalette(), []);
+  const animated = useMemo(
+    () => !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    [],
+  );
+  const tick = { fill: palette.muted, fontSize: 14 };
+  const axis = { tick, stroke: palette.line, tickLine: false };
+  const grid = <CartesianGrid vertical={false} stroke={palette.line} />;
+  const bar = { isAnimationActive: animated, animationDuration: 400, maxBarSize: 48 };
+  const tooltip = {
+    cursor: { fill: palette.muted, fillOpacity: 0.12 },
+    contentStyle: {
+      background: palette.surface,
+      border: `1px solid ${palette.line}`,
+      borderRadius: 8,
+      color: palette.ink,
+    },
+    labelStyle: { color: palette.ink },
+    itemStyle: { color: palette.ink },
+  };
+  const statusFill = [palette.warning, palette.accent, palette.success];
+  const tasks = data.tasks.map((point, index) => ({ ...point, fill: statusFill[index] }));
+
   return (
-    <section className="min-w-0">
-      <h3 className="mb-4 text-body font-semibold">{title}</h3>
-      {children}
-    </section>
+    <div className="grid min-w-0 gap-section lg:grid-cols-2">
+      <Card title="Görev durumları">
+        {hasTaskData(data) ? (
+          <>
+            <ChartScroll>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={tasks}>
+                  {grid}
+                  <XAxis dataKey="label" {...axis} />
+                  <YAxis allowDecimals={false} width={48} {...axis} />
+                  <Tooltip formatter={(value) => formatTrNumber(Number(value))} {...tooltip} />
+                  <Bar dataKey="count" name="Görev" radius={[4, 4, 0, 0]} {...bar} />
+                </BarChart>
+              </ResponsiveContainer>
+            </ChartScroll>
+            <ChartValues
+              values={data.tasks.map((point) => ({
+                key: point.label,
+                text: `${point.label}: ${formatTrNumber(point.count)}`,
+              }))}
+            />
+            {data.tasksTruncated ? (
+              <p className="mt-2 text-helper text-muted">Grafik ilk 1000 görevi sayar.</p>
+            ) : null}
+          </>
+        ) : (
+          <NoData />
+        )}
+      </Card>
+      <Card title="Stoktaki malzeme">
+        {data.stock.length > 0 ? (
+          <>
+            <ChartScroll>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data.stock}>
+                  {grid}
+                  <XAxis
+                    dataKey="name"
+                    interval={0}
+                    angle={data.stock.length > 4 ? -35 : 0}
+                    textAnchor={data.stock.length > 4 ? "end" : "middle"}
+                    height={data.stock.length > 4 ? 88 : 32}
+                    {...axis}
+                  />
+                  <YAxis width={56} {...axis} />
+                  <Tooltip formatter={(value) => formatTrNumber(Number(value))} {...tooltip} />
+                  <Bar
+                    dataKey="quantity"
+                    name="Miktar"
+                    fill={palette.accent}
+                    radius={[4, 4, 0, 0]}
+                    {...bar}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </ChartScroll>
+            <ChartValues
+              values={data.stock.map((point, index) => ({
+                key: `${point.name}-${index}`,
+                text: `${point.name}: ${formatTrNumber(point.quantity)}`,
+              }))}
+            />
+            {data.stockTruncated ? (
+              <p className="mt-2 text-helper text-muted">
+                Grafikte miktarı en yüksek 20 malzeme vardır.
+              </p>
+            ) : null}
+          </>
+        ) : (
+          <NoData />
+        )}
+      </Card>
+      <Card
+        className="lg:col-span-2"
+        title="Son 6 ay gelir-gider"
+        description={`${formatTrDate(data.startDate)} – ${formatTrDate(data.endDate)}`}
+      >
+        {hasFinanceData(data) ? (
+          <>
+            <ChartScroll>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data.months}>
+                  {grid}
+                  <XAxis dataKey="label" {...axis} />
+                  <YAxis
+                    width={88}
+                    tickFormatter={(value) => formatTrNumber(Number(value))}
+                    {...axis}
+                  />
+                  <Tooltip formatter={(value) => formatTrMoney(Number(value))} {...tooltip} />
+                  <Legend />
+                  <Bar
+                    dataKey="gelir"
+                    name="Gelir"
+                    fill={palette.success}
+                    radius={[4, 4, 0, 0]}
+                    {...bar}
+                  />
+                  <Bar
+                    dataKey="gider"
+                    name="Gider"
+                    fill={palette.danger}
+                    radius={[4, 4, 0, 0]}
+                    {...bar}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </ChartScroll>
+            <ChartValues
+              values={data.months.map((point) => ({
+                key: point.label,
+                text: `${point.label}: gelir ${formatTrMoney(point.gelir)}, gider ${formatTrMoney(point.gider)}`,
+              }))}
+            />
+            {data.financeTruncated ? (
+              <p className="mt-2 text-helper text-muted">Grafik ilk 1000 kaydı toplar.</p>
+            ) : null}
+          </>
+        ) : (
+          <NoData />
+        )}
+      </Card>
+    </div>
   );
 }

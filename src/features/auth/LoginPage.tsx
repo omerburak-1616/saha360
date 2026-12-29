@@ -1,10 +1,12 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, Navigate } from "react-router-dom";
+import { Alert } from "../../components/ui/Alert.tsx";
 import { Button } from "../../components/ui/Button.tsx";
 import { Card } from "../../components/ui/Card.tsx";
 import { TextField } from "../../components/ui/TextField.tsx";
 import { requestPasswordReset, signIn } from "./api.ts";
+import { AuthLayout } from "./AuthLayout.tsx";
 import { shellPath, useSession } from "./session-state.ts";
 import { AuthLoading } from "./session.tsx";
 
@@ -98,9 +100,8 @@ export function LoginPage() {
   const banner = formError ?? notice;
 
   return (
-    <main className="flex min-h-svh items-center justify-center bg-canvas px-4 py-6">
-      <div className="w-full max-w-md">
-        <h1 className="mb-6 text-heading font-semibold">Saha360</h1>
+    <AuthLayout>
+        <h1 className="mb-6 text-heading font-semibold text-navy">Hesabınıza erişin</h1>
         <Card title={view === "giris" ? "Giriş" : "Parola sıfırlama"}>
           {view === "giris" ? (
             <form className="flex flex-col gap-6" noValidate onSubmit={onLogin}>
@@ -131,16 +132,14 @@ export function LoginPage() {
                 }}
               />
               {banner ? (
-                <p role="alert" className="text-helper text-danger">
-                  {banner}
-                </p>
+                <Alert>{banner}</Alert>
               ) : null}
-              <Button type="submit" className="w-full sm:w-auto" disabled={pending}>
+              <Button type="submit" className="w-full" disabled={pending}>
                 {pending ? "Giriş yapılıyor" : "Giriş yap"}
               </Button>
               <button
                 type="button"
-                className="self-start text-helper text-muted"
+                className="min-h-11 cursor-pointer self-center text-helper font-semibold text-accent hover:underline"
                 onClick={() => {
                   setView("sifirlama");
                   setPassword("");
@@ -174,21 +173,19 @@ export function LoginPage() {
                 }}
               />
               {banner ? (
-                <p role="alert" className="text-helper text-danger">
-                  {banner}
-                </p>
+                <Alert>{banner}</Alert>
               ) : null}
               {formNotice ? (
                 <p role="status" className="text-helper text-success">
                   {formNotice}
                 </p>
               ) : null}
-              <Button type="submit" className="w-full sm:w-auto" disabled={pending}>
+              <Button type="submit" className="w-full" disabled={pending}>
                 {pending ? "Gönderiliyor" : "Sıfırlama bağlantısı gönder"}
               </Button>
               <button
                 type="button"
-                className="self-start text-helper text-muted"
+                className="min-h-11 cursor-pointer self-center text-helper font-semibold text-accent hover:underline"
                 onClick={() => {
                   setView("giris");
                   setFormError(null);
@@ -202,11 +199,10 @@ export function LoginPage() {
         </Card>
         <p className="mt-6 text-helper text-muted">
           Hesap oluşturma kapalıdır.{" "}
-          <Link to="/" className="text-ink">
+          <Link to="/" className="font-semibold text-accent hover:underline">
             Ana sayfa
           </Link>
         </p>
-      </div>
-    </main>
+      </AuthLayout>
   );
 }

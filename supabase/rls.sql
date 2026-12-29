@@ -317,7 +317,83 @@ begin
   limit 1
   for update;
 
-  if mat_id is not null then
+  if mat_id is null then
+    raise exception 'Kayıt bulunamadı.'
+      using errcode = '23503';
+  end if;
+
+  insert into public.stock_movements (
+    site_id,
+    material_id,
+    direction,
+    quantity,
+    note,
+    created_by
+  )
+  values (
+    req.site_id,
+    mat_id,
+    'cikis',
+    req.quantity,
+    '',
+    auth.uid()
+  );
+
+  perform set_config('saha.approving_request', '1', true);
+
+  update public.material_requests
+  set status = 'onaylandi',
+      reviewed_by = auth.uid()
+  where id = req.id;
+end;
+$$;
+
+create or replace function public.create_material(
+  p_site_id uuid,
+  p_material_name text,
+  p_material_unit text,
+  p_initial_quantity numeric
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  new_id uuid;
+  clean_name text;
+  clean_unit text;
+begin
+  if auth.uid() is null then
+    raise exception 'Bu işlem için yetkiniz yok.'
+      using errcode = '42501';
+  end if;
+
+  if p_site_id is null or not (public.is_admin() or public.is_site_chief(p_site_id)) then
+    raise exception 'Bu işlem için yetkiniz yok.'
+      using errcode = '42501';
+  end if;
+
+  clean_name := btrim(coalesce(p_material_name, ''));
+  clean_unit := btrim(coalesce(p_material_unit, ''));
+
+  if char_length(clean_name) < 1
+    or char_length(clean_name) > 160
+    or char_length(clean_unit) < 1
+    or char_length(clean_unit) > 20
+    or p_initial_quantity is null
+    or p_initial_quantity < 0
+    or p_initial_quantity > 9999999999.99
+  then
+    raise exception 'Bilgiler beklenen aralıkta değil.'
+      using errcode = '23514';
+  end if;
+
+  insert into public.materials (site_id, name, unit, quantity)
+  values (p_site_id, clean_name, clean_unit, 0)
+  returning id into new_id;
+
+  if p_initial_quantity > 0 then
     insert into public.stock_movements (
       site_id,
       material_id,
@@ -327,21 +403,14 @@ begin
       created_by
     )
     values (
-      req.site_id,
-      mat_id,
-      'cikis',
-      req.quantity,
-      '',
+      p_site_id,
+      new_id,
+      'giris',
+      p_initial_quantity,
+      'Başlangıç miktarı',
       auth.uid()
     );
   end if;
-
-  perform set_config('saha.approving_request', '1', true);
-
-  update public.material_requests
-  set status = 'onaylandi',
-      reviewed_by = auth.uid()
-  where id = req.id;
 end;
 $$;
 
@@ -396,9 +465,11 @@ revoke all on function public.guard_stock_movement_site() from public, anon, aut
 revoke all on function public.apply_stock_movement() from public, anon, authenticated;
 revoke all on function public.guard_stock_movement_frozen() from public, anon, authenticated;
 revoke all on function public.approve_material_request(uuid) from public, anon;
+revoke all on function public.create_material(uuid, text, text, numeric) from public, anon;
 revoke all on function public.guard_author() from public, anon, authenticated;
 
 grant execute on function public.approve_material_request(uuid) to authenticated;
+grant execute on function public.create_material(uuid, text, text, numeric) to authenticated;
 
 grant execute on function public.app_role() to authenticated;
 grant execute on function public.is_admin() to authenticated;
@@ -552,12 +623,27 @@ to authenticated
 using (public.is_admin() or public.is_site_member(id));
 
 drop policy if exists sites_write on public.sites;
-create policy sites_write
+drop policy if exists sites_insert on public.sites;
+create policy sites_insert
 on public.sites
-for all
+for insert
+to authenticated
+with check (public.is_admin());
+
+drop policy if exists sites_update on public.sites;
+create policy sites_update
+on public.sites
+for update
 to authenticated
 using (public.is_admin())
 with check (public.is_admin());
+
+drop policy if exists sites_delete on public.sites;
+create policy sites_delete
+on public.sites
+for delete
+to authenticated
+using (public.is_admin());
 
 drop policy if exists site_members_select on public.site_members;
 create policy site_members_select
@@ -571,12 +657,27 @@ using (
 );
 
 drop policy if exists site_members_write on public.site_members;
-create policy site_members_write
+drop policy if exists site_members_insert on public.site_members;
+create policy site_members_insert
 on public.site_members
-for all
+for insert
+to authenticated
+with check (public.is_admin());
+
+drop policy if exists site_members_update on public.site_members;
+create policy site_members_update
+on public.site_members
+for update
 to authenticated
 using (public.is_admin())
 with check (public.is_admin());
+
+drop policy if exists site_members_delete on public.site_members;
+create policy site_members_delete
+on public.site_members
+for delete
+to authenticated
+using (public.is_admin());
 
 drop policy if exists announcements_select on public.announcements;
 create policy announcements_select
@@ -715,7 +816,10 @@ create policy materials_insert
 on public.materials
 for insert
 to authenticated
-with check (public.is_admin() or public.is_site_chief(site_id));
+with check (
+  (public.is_admin() or public.is_site_chief(site_id))
+  and quantity = 0
+);
 
 drop policy if exists materials_update on public.materials;
 create policy materials_update
@@ -787,24 +891,13 @@ for insert
 to authenticated
 with check (
   created_by = auth.uid()
-  and direction = 'giris'
+  and direction in ('giris', 'cikis')
   and (public.is_admin() or public.is_site_chief(site_id))
 );
 
+-- Hareket satırı güncellenmez ve silinmez. Politika yoksa RLS bu iki işlemi reddeder.
 drop policy if exists stock_movements_update on public.stock_movements;
-create policy stock_movements_update
-on public.stock_movements
-for update
-to authenticated
-using (public.is_admin() or public.is_site_chief(site_id))
-with check (public.is_admin() or public.is_site_chief(site_id));
-
 drop policy if exists stock_movements_delete on public.stock_movements;
-create policy stock_movements_delete
-on public.stock_movements
-for delete
-to authenticated
-using (public.is_admin() or public.is_site_chief(site_id));
 
 drop policy if exists finance_entries_all on public.finance_entries;
 drop policy if exists finance_entries_select on public.finance_entries;
@@ -934,6 +1027,30 @@ using (
     or public.is_site_chief(public.storage_site_id(name))
   )
 );
+
+-- Yalnız id ve ad-soyad. profiles RLS satırın tamamını açmaz.
+-- Görünüm sahibi RLS'yi aşar; süzme auth.uid() ve ortak şantiye üyeliğiyledir.
+create or replace view public.member_display_names
+with (security_invoker = false, security_barrier = true)
+as
+select p.id, p.full_name
+from public.profiles p
+where
+  p.id = auth.uid()
+  or public.is_admin()
+  or (
+    public.app_role() in ('santiye_sefi', 'calisan')
+    and exists (
+      select 1
+      from public.site_members mine
+      join public.site_members theirs on theirs.site_id = mine.site_id
+      where mine.user_id = auth.uid()
+        and theirs.user_id = p.id
+    )
+  );
+
+revoke all on table public.member_display_names from anon, public, authenticated;
+grant select on table public.member_display_names to authenticated;
 
 revoke all on table
   public.profiles,

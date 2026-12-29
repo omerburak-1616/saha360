@@ -13,6 +13,7 @@ export type DailyReportInput = {
 
 export type DailyReportListRow = {
   id: string;
+  siteId: string;
   siteName: string;
   reportDate: string;
   summary: string;
@@ -106,6 +107,7 @@ export async function listDailyReports(
     hasMore: pageResult.hasMore,
     rows: pageResult.rows.map((row) => ({
       id: row.id,
+      siteId: row.site_id,
       siteName: names.get(row.site_id) ?? "—",
       reportDate: row.report_date,
       summary: row.summary,
@@ -201,6 +203,24 @@ async function updateDailyReport(id: string, summary: string): Promise<void> {
     .maybeSingle();
   if (error) {
     throw userError(error, "Faaliyet raporu kaydedilemedi.");
+  }
+  if (!data) {
+    throw new Error("Kayıt bulunamadı.");
+  }
+}
+
+export async function deleteDailyReport(id: string): Promise<void> {
+  if (!isUuid(id)) {
+    throw new Error("Kayıt bulunamadı.");
+  }
+  const { data, error } = await supabase
+    .from("daily_reports")
+    .delete()
+    .eq("id", id)
+    .select("id")
+    .maybeSingle();
+  if (error) {
+    throw userError(error, "Faaliyet raporu silinemedi.");
   }
   if (!data) {
     throw new Error("Kayıt bulunamadı.");

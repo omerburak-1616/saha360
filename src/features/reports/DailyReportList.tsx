@@ -1,17 +1,21 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { Skeleton } from "../../components/ui/Skeleton.tsx";
+import { PageHeader } from "../../components/ui/PageHeader.tsx";
+import { FilterBar } from "../../components/ui/FilterBar.tsx";
+import { Alert } from "../../components/ui/Alert.tsx";
 import { Button } from "../../components/ui/Button.tsx";
+import { RowConfirm } from "../../components/ui/RowConfirm.tsx";
 import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
 import { DataTable } from "../../components/ui/DataTable.tsx";
 import type { DataTableColumn } from "../../components/ui/DataTable.tsx";
 import { EmptyState } from "../../components/ui/EmptyState.tsx";
 import { ListPager } from "../../components/ui/ListPager.tsx";
-import { Spinner } from "../../components/ui/Spinner.tsx";
 import { Toast } from "../../components/ui/Toast.tsx";
 import { formatTrDate } from "../../lib/format.ts";
 import { useSiteScope } from "../sites/useSiteScope.ts";
 import type { SiteScopeMode } from "../sites/useSiteScope.ts";
-import { hasDailyReport, listDailyReports, todayIsoDate } from "./api.ts";
+import { deleteDailyReport, hasDailyReport, listDailyReports, todayIsoDate } from "./api.ts";
 import type { DailyReportListRow } from "./api.ts";
 
 type DailyReportListProps = {
@@ -23,17 +27,12 @@ type DailyReportListProps = {
 type ReportLoad = {
   siteId: string | null;
   page: number;
+  reload: number;
   rows: DailyReportListRow[];
   hasMore: boolean;
   hasToday: boolean | null;
   error: string | null;
 };
-
-const columns: readonly DataTableColumn<DailyReportListRow>[] = [
-  { key: "site", header: "Şantiye", cell: (row) => row.siteName },
-  { key: "date", header: "Tarih", cell: (row) => formatTrDate(row.reportDate) },
-  { key: "summary", header: "Özet", wrap: true, cell: (row) => row.summary },
-];
 
 export function DailyReportList({ canWrite, siteScope, newPath }: DailyReportListProps) {
   const navigate = useNavigate();
@@ -41,9 +40,17 @@ export function DailyReportList({ canWrite, siteScope, newPath }: DailyReportLis
   const scope = useSiteScope(siteScope);
   const notice = (location.state as { notice?: string } | null)?.notice ?? null;
   const [load, setLoad] = useState<ReportLoad | null>(null);
+  const [reload, setReload] = useState(0);
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const listActive = scope.siteId !== undefined && !(siteScope === "member" && scope.siteId === null);
   const matched =
-    load !== null && listActive && load.siteId === scope.siteId && load.page === scope.page
+    load !== null &&
+    listActive &&
+    load.siteId === scope.siteId &&
+    load.page === scope.page &&
+    load.reload === reload
       ? load
       : null;
   const loading = listActive && matched === null;
@@ -73,6 +80,7 @@ export function DailyReportList({ canWrite, siteScope, newPath }: DailyReportLis
         setLoad({
           siteId,
           page,
+          reload,
           rows: result.rows,
           hasMore: result.hasMore,
           hasToday: today,
@@ -85,6 +93,7 @@ export function DailyReportList({ canWrite, siteScope, newPath }: DailyReportLis
         setLoad({
           siteId,
           page,
+          reload,
           rows: [],
           hasMore: false,
           hasToday: null,
@@ -95,7 +104,55 @@ export function DailyReportList({ canWrite, siteScope, newPath }: DailyReportLis
     return () => {
       cancelled = true;
     };
-  }, [scope.page, scope.siteId, siteScope]);
+  }, [reload, scope.page, scope.siteId, siteScope]);
+
+  async function onDelete(id: string) {
+    setPendingId(id);
+    setActionError(null);
+    try {
+      await deleteDailyReport(id);
+      setActionNotice("Faaliyet raporu silindi.");
+      setReload((value) => value + 1);
+    } catch (caught) {
+      setActionError(caught instanceof Error ? caught.message : "Faaliyet raporu silinemedi.");
+    } finally {
+      setPendingId(null);
+    }
+  }
+
+  const columns: DataTableColumn<DailyReportListRow>[] = [
+    { key: "site", header: "Şantiye", cell: (row) => row.siteName },
+    { key: "date", header: "Tarih", cell: (row) => formatTrDate(row.reportDate) },
+    { key: "summary", header: "Özet", wrap: true, cell: (row) => row.summary },
+  ];
+  if (canWrite) {
+    columns.push({
+      key: "action",
+      header: "İşlem",
+      cell: (row) => (
+        <div className="flex flex-wrap gap-2 sm:flex-nowrap">
+          <Button
+            size="sm"
+            icon="pencil"
+            variant="secondary"
+            onClick={() =>
+              navigate(`${newPath}?santiye=${row.siteId}&tarih=${row.reportDate}`)
+            }
+          >
+            Düzenle
+          </Button>
+          <RowConfirm
+            question={`${formatTrDate(row.reportDate)} tarihli faaliyet raporu silinsin mi?`}
+            confirmLabel="Sil"
+            pending={pendingId === row.id}
+            onConfirm={() => {
+              void onDelete(row.id);
+            }}
+          />
+        </div>
+      ),
+    });
+  }
 
   const showFilter = siteScope === "admin" ? scope.sites.length > 0 : scope.sites.length > 1;
   const waiting = scope.sitesLoading || (siteScope === "member" && scope.siteId === undefined);
@@ -103,14 +160,13 @@ export function DailyReportList({ canWrite, siteScope, newPath }: DailyReportLis
 
   return (
     <div className="flex flex-col gap-section">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-heading font-semibold">Faaliyet</h1>
+      <PageHeader title="Faaliyet" description="Şantiyelerin günlük faaliyet raporları.">
         {canWrite ? (
-          <Button className="w-full sm:w-auto" onClick={() => navigate(newPath)}>
+          <Button icon="plus" className="w-full sm:w-auto" onClick={() => navigate(newPath)}>
             Rapor yaz
           </Button>
         ) : null}
-      </div>
+      </PageHeader>
       {notice ? (
         <Toast
           tone="success"
@@ -118,12 +174,16 @@ export function DailyReportList({ canWrite, siteScope, newPath }: DailyReportLis
           onClose={() => navigate(location.pathname + location.search, { replace: true })}
         />
       ) : null}
+      {actionNotice ? (
+        <Toast tone="success" message={actionNotice} onClose={() => setActionNotice(null)} />
+      ) : null}
+      {actionError ? (
+        <Toast tone="danger" message={actionError} onClose={() => setActionError(null)} />
+      ) : null}
       {scope.sitesError ? (
-        <p role="alert" className="text-body text-danger">
-          {scope.sitesError}
-        </p>
+        <Alert>{scope.sitesError}</Alert>
       ) : waiting ? (
-        <Spinner />
+        <Skeleton />
       ) : siteScope === "member" && scope.sites.length === 0 ? (
         <EmptyState
           title="Bağlı şantiye yok."
@@ -132,7 +192,7 @@ export function DailyReportList({ canWrite, siteScope, newPath }: DailyReportLis
       ) : (
         <>
           {showFilter ? (
-            <div className="max-w-xl">
+            <FilterBar>
               <ChoiceField
                 id="faaliyet-santiye"
                 label="Şantiye"
@@ -146,19 +206,19 @@ export function DailyReportList({ canWrite, siteScope, newPath }: DailyReportLis
                   </option>
                 ))}
               </ChoiceField>
-            </div>
+            </FilterBar>
           ) : scope.siteName ? (
-            <p className="text-body">Şantiye: {scope.siteName}</p>
+            <p className="text-body text-muted">
+              Şantiye: <span className="font-semibold text-ink">{scope.siteName}</span>
+            </p>
           ) : null}
           {scope.hasMoreSites ? (
             <p className="text-helper text-muted">Listede ilk 20 şantiye vardır.</p>
           ) : null}
           {loading ? (
-            <Spinner />
+            <Skeleton />
           ) : error ? (
-            <p role="alert" className="text-body text-danger">
-              {error}
-            </p>
+            <Alert>{error}</Alert>
           ) : rows.length === 0 ? (
             <EmptyState
               title={
@@ -167,10 +227,17 @@ export function DailyReportList({ canWrite, siteScope, newPath }: DailyReportLis
               description={
                 canWrite ? "Tarih ve özet yazın." : "Rapor yazıldığında burada görünür."
               }
+              action={
+                canWrite ? (
+                <Button icon="plus" onClick={() => navigate(newPath)}>
+                  Rapor yaz
+                </Button>
+                ) : undefined
+              }
             />
           ) : (
             <>
-              {todayMissing ? <p className="text-body">Bugün için faaliyet raporu yok.</p> : null}
+              {todayMissing ? <Alert tone="warning">Bugün için faaliyet raporu yok.</Alert> : null}
               <DataTable
                 caption="Faaliyet raporları"
                 columns={columns}

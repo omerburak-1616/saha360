@@ -1,10 +1,12 @@
 import type { ReactNode, SelectHTMLAttributes } from "react";
+import { FieldFrame } from "./FieldFrame.tsx";
 
 type ChoiceFieldProps = {
   id: string;
   label: string;
   hint?: string;
   error?: string;
+  hideLabel?: boolean;
   children: ReactNode;
 } & Omit<SelectHTMLAttributes<HTMLSelectElement>, "id" | "children">;
 
@@ -13,43 +15,31 @@ export function ChoiceField({
   label,
   hint,
   error,
+  hideLabel,
   required,
-  className,
+  className = "",
   children,
   ...props
 }: ChoiceFieldProps) {
-  const describedBy = error ? `${id}-hata` : hint ? `${id}-ipucu` : undefined;
-
   return (
-    <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="text-body font-semibold">
-        {label}
-        {required ? <span className="font-normal text-muted"> (zorunlu)</span> : null}
-      </label>
+    <FieldFrame
+      id={id}
+      label={label}
+      hint={hint}
+      error={error}
+      required={required}
+      hideLabel={hideLabel}
+    >
       <select
         id={id}
         required={required}
         aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy}
-        className={[
-          "w-full rounded-card border border-ink/20 bg-surface px-4 py-2 text-body text-ink",
-          className,
-        ]
-          .filter(Boolean)
-          .join(" ")}
+        aria-describedby={error ? `${id}-hata` : hint ? `${id}-ipucu` : undefined}
+        className={`control cursor-pointer ${className}`}
         {...props}
       >
         {children}
       </select>
-      {error ? (
-        <p id={`${id}-hata`} className="text-helper text-danger">
-          {error}
-        </p>
-      ) : hint ? (
-        <p id={`${id}-ipucu`} className="text-helper text-muted">
-          {hint}
-        </p>
-      ) : null}
-    </div>
+    </FieldFrame>
   );
 }

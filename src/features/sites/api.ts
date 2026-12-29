@@ -134,6 +134,54 @@ export async function readSite(id: string): Promise<SiteRow | null> {
   return data;
 }
 
+const SITE_RELATED_TABLES = [
+  "site_members",
+  "announcements",
+  "tasks",
+  "daily_reports",
+  "materials",
+  "material_requests",
+  "stock_movements",
+  "finance_entries",
+  "documents",
+  "isg_checklists",
+  "isg_hazards",
+  "isg_incidents",
+  "isg_actions",
+] as const;
+
+async function siteHasRelatedRows(siteId: string): Promise<boolean> {
+  for (const table of SITE_RELATED_TABLES) {
+    const { count, error } = await supabase
+      .from(table)
+      .select("id", { count: "exact", head: true })
+      .eq("site_id", siteId);
+    if (error) {
+      throw userError(error, "Şantiye silinemedi.");
+    }
+    if ((count ?? 0) > 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export async function deleteSite(id: string): Promise<void> {
+  if (!isUuid(id)) {
+    throw new Error("Kayıt bulunamadı.");
+  }
+  if (await siteHasRelatedRows(id)) {
+    throw new Error("İlişkili kayıtlar olduğu için şantiye silinemez.");
+  }
+  const { data, error } = await supabase.from("sites").delete().eq("id", id).select("id").maybeSingle();
+  if (error) {
+    throw userError(error, "Şantiye silinemedi.");
+  }
+  if (!data) {
+    throw new Error("Kayıt bulunamadı.");
+  }
+}
+
 export async function saveSite(id: string | null, input: SiteInput): Promise<void> {
   if (id === null) {
     const { error } = await supabase.from("sites").insert(input);

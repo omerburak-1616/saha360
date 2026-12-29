@@ -246,11 +246,16 @@ export async function readPersonnel(userId: string): Promise<PersonnelAccount | 
   };
 }
 
-export async function listLinkedSiteNames(
+export type LinkedSite = {
+  id: string;
+  name: string;
+};
+
+export async function listLinkedSites(
   userId: string,
-): Promise<{ names: string[]; hasMore: boolean }> {
+): Promise<{ sites: LinkedSite[]; hasMore: boolean }> {
   if (!isUuid(userId)) {
-    return { names: [], hasMore: false };
+    return { sites: [], hasMore: false };
   }
   const { from, to } = pageRange(0);
   const { data: links, error } = await supabase
@@ -265,7 +270,7 @@ export async function listLinkedSiteNames(
   const page = takePage(links ?? []);
   const ids = page.rows.map((row) => row.site_id);
   if (ids.length === 0) {
-    return { names: [], hasMore: false };
+    return { sites: [], hasMore: false };
   }
   const { data: sites, error: siteError } = await supabase
     .from("sites")
@@ -277,7 +282,7 @@ export async function listLinkedSiteNames(
   const namesById = new Map((sites ?? []).map((site) => [site.id, site.name]));
   return {
     hasMore: page.hasMore,
-    names: ids.map((id) => namesById.get(id) ?? "—"),
+    sites: ids.map((id) => ({ id, name: namesById.get(id) ?? "—" })),
   };
 }
 
@@ -336,5 +341,24 @@ export async function linkMember(siteId: string, userId: string): Promise<void> 
   });
   if (error) {
     throw userError(error, "Şantiye bağı kurulamadı.", "Bu kişi bu şantiyeye zaten bağlı.");
+  }
+}
+
+export async function unlinkMember(siteId: string, userId: string): Promise<void> {
+  if (!isUuid(siteId) || !isUuid(userId)) {
+    throw new Error("Kayıt bulunamadı.");
+  }
+  const { data, error } = await supabase
+    .from("site_members")
+    .delete()
+    .eq("site_id", siteId)
+    .eq("user_id", userId)
+    .select("id")
+    .maybeSingle();
+  if (error) {
+    throw userError(error, "Şantiye bağı kaldırılamadı.");
+  }
+  if (!data) {
+    throw new Error("Kayıt bulunamadı.");
   }
 }

@@ -17,7 +17,13 @@ export const REQUEST_STATUS_LABEL: Record<MaterialRequestStatus, string> = {
   reddedildi: "Reddedildi",
 };
 
-const DIRECTION_LABEL: Record<StockDirection, string> = {
+export const REQUEST_STATUS_TONE = {
+  beklemede: "warning",
+  onaylandi: "success",
+  reddedildi: "danger",
+} as const;
+
+export const DIRECTION_LABEL: Record<StockDirection, string> = {
   giris: "Giriş",
   cikis: "Çıkış",
 };
@@ -35,6 +41,14 @@ export type MaterialListRow = {
   unit: string;
   quantity: number;
   siteName: string;
+};
+
+export type MaterialRecord = {
+  id: string;
+  siteId: string;
+  name: string;
+  unit: string;
+  quantity: number;
 };
 
 export type MaterialChoice = {
@@ -69,11 +83,18 @@ export type StockInInput = {
   note: string;
 };
 
+export type StockCorrectInput = {
+  materialId: string;
+  direction: StockDirection;
+  quantity: number;
+  note: string;
+};
+
 export type StockMovementListRow = {
   id: string;
   materialName: string;
   unit: string;
-  directionLabel: string;
+  direction: StockDirection;
   quantity: number;
   note: string;
   siteName: string;
@@ -217,6 +238,29 @@ export function parseRequestForm(input: {
   };
 }
 
+export function parseMaterialEditForm(input: {
+  name: string;
+  unit: string;
+}): ParseResult<{ name: string; unit: string }> {
+  const errors: Record<string, string> = {};
+  const name = input.name.trim();
+  const unit = input.unit.trim();
+  if (name.length < 1) {
+    errors["material-name"] = "Ad zorunludur.";
+  } else if (name.length > 160) {
+    errors["material-name"] = "Ad en fazla 160 karakter olabilir.";
+  }
+  if (unit.length < 1) {
+    errors["material-unit"] = "Birim zorunludur.";
+  } else if (unit.length > 20) {
+    errors["material-unit"] = "Birim en fazla 20 karakter olabilir.";
+  }
+  if (Object.keys(errors).length > 0) {
+    return { ok: false, errors };
+  }
+  return { ok: true, value: { name, unit } };
+}
+
 export function parseStockInForm(input: {
   materialId: string;
   quantity: string;
@@ -319,15 +363,128 @@ export async function listMaterialChoices(
   };
 }
 
+export function parseStockCorrectForm(input: {
+  materialId: string;
+  direction: string;
+  quantity: string;
+  note: string;
+}): ParseResult<StockCorrectInput> {
+  const errors: Record<string, string> = {};
+  const note = input.note.trim();
+  const quantity = parseAmount(input.quantity, false);
+  if (!isUuid(input.materialId)) {
+    errors["correct-material"] = "Malzeme seçin.";
+  }
+  if (input.direction !== "giris" && input.direction !== "cikis") {
+    errors["correct-direction"] = "Hareket seçin.";
+  }
+  if (quantity === null) {
+    errors["correct-quantity"] = "Miktar sıfırdan büyük olmalıdır.";
+  }
+  if (note.length < 1) {
+    errors["correct-note"] = "Düzeltme için açıklama zorunludur.";
+  } else if (note.length > 500) {
+    errors["correct-note"] = "Açıklama en fazla 500 karakter olabilir.";
+  }
+  if (
+    Object.keys(errors).length > 0 ||
+    (input.direction !== "giris" && input.direction !== "cikis")
+  ) {
+    return { ok: false, errors };
+  }
+  return {
+    ok: true,
+    value: {
+      materialId: input.materialId,
+      direction: input.direction,
+      quantity: quantity ?? 0,
+      note,
+    },
+  };
+}
+
+export async function readMaterial(id: string): Promise<MaterialRecord | null> {
+  if (!isUuid(id)) {
+    return null;
+  }
+  const { data, error } = await supabase
+    .from("materials")
+    .select("id, site_id, name, unit, quantity")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) {
+    throw userError(error, "Kayıt bulunamadı.");
+  }
+  if (!data) {
+    return null;
+  }
+  return {
+    id: data.id,
+    siteId: data.site_id,
+    name: data.name,
+    unit: data.unit,
+    quantity: readQuantity(data.quantity),
+  };
+}
+
 export async function createMaterial(input: MaterialInput): Promise<void> {
-  const { error } = await supabase.from("materials").insert({
-    site_id: input.siteId,
-    name: input.name,
-    unit: input.unit,
-    quantity: input.quantity,
+  const { error } = await supabase.rpc("create_material", {
+    p_site_id: input.siteId,
+    p_material_name: input.name,
+    p_material_unit: input.unit,
+    p_initial_quantity: input.quantity,
   });
   if (error) {
     throw userError(error, "Malzeme kaydedilemedi.");
+  }
+}
+
+export async function updateMaterial(
+  id: string,
+  input: { name: string; unit: string },
+): Promise<void> {
+  if (!isUuid(id)) {
+    throw new Error("Kayıt bulunamadı.");
+  }
+  const { data, error } = await supabase
+    .from("materials")
+    .update({ name: input.name, unit: input.unit })
+    .eq("id", id)
+    .select("id")
+    .maybeSingle();
+  if (error) {
+    throw userError(error, "Malzeme kaydedilemedi.");
+  }
+  if (!data) {
+    throw new Error("Kayıt bulunamadı.");
+  }
+}
+
+export async function deleteMaterial(id: string): Promise<void> {
+  if (!isUuid(id)) {
+    throw new Error("Kayıt bulunamadı.");
+  }
+  const { count, error: countError } = await supabase
+    .from("stock_movements")
+    .select("id", { count: "exact", head: true })
+    .eq("material_id", id);
+  if (countError) {
+    throw userError(countError, "Malzeme silinemedi.");
+  }
+  if ((count ?? 0) > 0) {
+    throw new Error("Stok geçmişi olduğu için malzeme silinemez.");
+  }
+  const { data, error } = await supabase
+    .from("materials")
+    .delete()
+    .eq("id", id)
+    .select("id")
+    .maybeSingle();
+  if (error) {
+    throw userError(error, "Malzeme silinemedi.");
+  }
+  if (!data) {
+    throw new Error("Kayıt bulunamadı.");
   }
 }
 
@@ -475,7 +632,7 @@ export async function listStockMovements(input: {
           id: row.id,
           materialName: card?.name ?? "—",
           unit: card?.unit ?? "",
-          directionLabel: DIRECTION_LABEL[row.direction],
+          direction: row.direction,
           quantity: readQuantity(row.quantity),
           note: row.note,
           siteName: siteNames.get(row.site_id) ?? "—",
@@ -487,6 +644,27 @@ export async function listStockMovements(input: {
 }
 
 export async function receiveStock(input: StockInInput, createdBy: string): Promise<void> {
+  await writeStockMovement(
+    {
+      materialId: input.materialId,
+      direction: "giris",
+      quantity: input.quantity,
+      note: input.note,
+    },
+    createdBy,
+    "Stok girişi kaydedilemedi.",
+  );
+}
+
+export async function correctStock(input: StockCorrectInput, createdBy: string): Promise<void> {
+  await writeStockMovement(input, createdBy, "Düzeltme hareketi kaydedilemedi.");
+}
+
+async function writeStockMovement(
+  input: StockCorrectInput,
+  createdBy: string,
+  fallback: string,
+): Promise<void> {
   if (!isUuid(createdBy)) {
     throw new Error("Kayıt bulunamadı.");
   }
@@ -496,7 +674,7 @@ export async function receiveStock(input: StockInInput, createdBy: string): Prom
     .eq("id", input.materialId)
     .maybeSingle();
   if (cardError) {
-    throw userError(cardError, "Stok girişi kaydedilemedi.");
+    throw userError(cardError, fallback);
   }
   if (!card) {
     throw new Error("Kayıt bulunamadı.");
@@ -504,12 +682,12 @@ export async function receiveStock(input: StockInInput, createdBy: string): Prom
   const { error } = await supabase.from("stock_movements").insert({
     site_id: card.site_id,
     material_id: card.id,
-    direction: "giris",
+    direction: input.direction,
     quantity: input.quantity,
     note: input.note,
     created_by: createdBy,
   });
   if (error) {
-    throw userError(error, "Stok girişi kaydedilemedi.");
+    throw stockError(error, fallback);
   }
 }

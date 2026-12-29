@@ -32,8 +32,8 @@ const STATUS_OPTIONS = [
 ] as const;
 
 const STATUS_TONE = {
-  acik: "accent",
-  inceleniyor: "neutral",
+  acik: "warning",
+  inceleniyor: "accent",
   kapatildi: "success",
 } as const;
 
@@ -120,14 +120,16 @@ export function IncidentList({ siteScope }: IncidentListProps) {
 
   const columns: readonly DataTableColumn<IncidentListRow>[] = [
     { key: "site", header: "Şantiye", cell: (row) => row.siteName },
-    { key: "kind", header: "Tür", cell: (row) => INCIDENT_KIND_LABEL[row.kind] },
+    { key: "kind", header: "Tür", cell: (row) => (
+        <Badge tone={row.kind === "kaza" ? "danger" : "warning"}>{INCIDENT_KIND_LABEL[row.kind]}</Badge>
+      ) },
     {
       key: "title",
       header: "Başlık",
       wrap: true,
       cell: (row) => (
-        <div className="flex flex-col gap-2">
-          <span>{row.title}</span>
+        <div className="flex flex-col gap-1">
+          <span className="font-semibold">{row.title}</span>
           <span className="text-helper text-muted">{row.description}</span>
         </div>
       ),
@@ -138,8 +140,10 @@ export function IncidentList({ siteScope }: IncidentListProps) {
       header: "Durum",
       cell: (row) =>
         manage ? (
-          <ChoiceField
-            id={`olay-durum-${row.id}`}
+          <div className="flex flex-col gap-2 sm:min-w-40">
+            <Badge tone={STATUS_TONE[row.status]}>{WATCH_STATUS_LABEL[row.status]}</Badge>
+            <ChoiceField
+            hideLabel id={`olay-durum-${row.id}`}
             label="Olay durumu"
             value={row.status}
             disabled={pendingId !== null}
@@ -155,6 +159,7 @@ export function IncidentList({ siteScope }: IncidentListProps) {
               </option>
             ))}
           </ChoiceField>
+          </div>
         ) : (
           <Badge tone={STATUS_TONE[row.status]}>{WATCH_STATUS_LABEL[row.status]}</Badge>
         ),
@@ -185,6 +190,7 @@ export function IncidentList({ siteScope }: IncidentListProps) {
       actionNotice={actionNotice}
       onActionNoticeClose={() => setActionNotice(null)}
       actionError={actionError}
+      onActionErrorClose={() => setActionError(null)}
       loading={loading}
       error={error}
       empty={rows.length === 0}

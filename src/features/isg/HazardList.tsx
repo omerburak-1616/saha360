@@ -32,14 +32,14 @@ const STATUS_OPTIONS = [
 ] as const;
 
 const STATUS_TONE = {
-  acik: "accent",
-  inceleniyor: "neutral",
+  acik: "warning",
+  inceleniyor: "accent",
   kapatildi: "success",
 } as const;
 
 const LEVEL_TONE = {
   dusuk: "success",
-  orta: "accent",
+  orta: "warning",
   yuksek: "danger",
 } as const;
 
@@ -131,8 +131,8 @@ export function HazardList({ siteScope }: HazardListProps) {
       header: "Başlık",
       wrap: true,
       cell: (row) => (
-        <div className="flex flex-col gap-2">
-          <span>{row.title}</span>
+        <div className="flex flex-col gap-1">
+          <span className="font-semibold">{row.title}</span>
           <span className="text-helper text-muted">{row.description}</span>
         </div>
       ),
@@ -149,8 +149,10 @@ export function HazardList({ siteScope }: HazardListProps) {
       header: "Durum",
       cell: (row) =>
         manage ? (
-          <ChoiceField
-            id={`tehlike-durum-${row.id}`}
+          <div className="flex flex-col gap-2 sm:min-w-40">
+            <Badge tone={STATUS_TONE[row.status]}>{WATCH_STATUS_LABEL[row.status]}</Badge>
+            <ChoiceField
+            hideLabel id={`tehlike-durum-${row.id}`}
             label="Tehlike durumu"
             value={row.status}
             disabled={pendingId !== null}
@@ -166,6 +168,7 @@ export function HazardList({ siteScope }: HazardListProps) {
               </option>
             ))}
           </ChoiceField>
+          </div>
         ) : (
           <Badge tone={STATUS_TONE[row.status]}>{WATCH_STATUS_LABEL[row.status]}</Badge>
         ),
@@ -196,6 +199,7 @@ export function HazardList({ siteScope }: HazardListProps) {
       actionNotice={actionNotice}
       onActionNoticeClose={() => setActionNotice(null)}
       actionError={actionError}
+      onActionErrorClose={() => setActionError(null)}
       loading={loading}
       error={error}
       empty={rows.length === 0}

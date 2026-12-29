@@ -1,21 +1,26 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { Skeleton } from "../../components/ui/Skeleton.tsx";
+import { PageHeader } from "../../components/ui/PageHeader.tsx";
+import { FilterBar } from "../../components/ui/FilterBar.tsx";
+import { Alert } from "../../components/ui/Alert.tsx";
 import { Button } from "../../components/ui/Button.tsx";
+import { RowConfirm } from "../../components/ui/RowConfirm.tsx";
 import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
 import { DataTable } from "../../components/ui/DataTable.tsx";
 import type { DataTableColumn } from "../../components/ui/DataTable.tsx";
 import { EmptyState } from "../../components/ui/EmptyState.tsx";
 import { ListPager } from "../../components/ui/ListPager.tsx";
-import { Spinner } from "../../components/ui/Spinner.tsx";
 import { Toast } from "../../components/ui/Toast.tsx";
 import { useSiteScope } from "../sites/useSiteScope.ts";
 import type { SiteScopeMode } from "../sites/useSiteScope.ts";
-import { formatAmount, listMaterials } from "./api.ts";
+import { deleteMaterial, formatAmount, listMaterials } from "./api.ts";
 import type { MaterialListRow } from "./api.ts";
 
 type MaterialListProps = {
   siteScope: SiteScopeMode;
   newPath: string;
+  editBase: string;
 };
 
 type MaterialLoad = {
@@ -25,26 +30,18 @@ type MaterialLoad = {
   error: string | null;
 };
 
-const columns: readonly DataTableColumn<MaterialListRow>[] = [
-  { key: "site", header: "Şantiye", cell: (row) => row.siteName },
-  { key: "name", header: "Ad", cell: (row) => row.name },
-  {
-    key: "amount",
-    header: "Miktar",
-    cell: (row) => (
-      <span className="whitespace-nowrap">{formatAmount(row.quantity, row.unit)}</span>
-    ),
-  },
-];
-
-export function MaterialList({ siteScope, newPath }: MaterialListProps) {
+export function MaterialList({ siteScope, newPath, editBase }: MaterialListProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const scope = useSiteScope(siteScope);
   const notice = (location.state as { notice?: string } | null)?.notice ?? null;
   const [load, setLoad] = useState<MaterialLoad | null>(null);
+  const [reload, setReload] = useState(0);
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const listActive = scope.siteId !== undefined && !(siteScope === "member" && scope.siteId === null);
-  const queryKey = listActive ? `${scope.siteId ?? ""}|${scope.page}` : "";
+  const queryKey = listActive ? `${scope.siteId ?? ""}|${scope.page}|${reload}` : "";
   const matched = load !== null && load.key === queryKey ? load : null;
   const loading = listActive && matched === null;
   const rows = matched?.rows ?? [];
@@ -80,17 +77,61 @@ export function MaterialList({ siteScope, newPath }: MaterialListProps) {
     };
   }, [listActive, queryKey, scope.page, scope.siteId]);
 
+  async function onDelete(id: string) {
+    setPendingId(id);
+    setActionError(null);
+    try {
+      await deleteMaterial(id);
+      setActionNotice("Malzeme kartı silindi.");
+      setReload((value) => value + 1);
+    } catch (caught) {
+      setActionError(caught instanceof Error ? caught.message : "Malzeme silinemedi.");
+    } finally {
+      setPendingId(null);
+    }
+  }
+
+  const columns: readonly DataTableColumn<MaterialListRow>[] = [
+    { key: "site", header: "Şantiye", cell: (row) => row.siteName },
+    { key: "name", header: "Ad", cell: (row) => row.name },
+    {
+      key: "amount",
+      header: "Miktar",
+      cell: (row) => (
+        <span className="font-semibold whitespace-nowrap tabular-nums">{formatAmount(row.quantity, row.unit)}</span>
+      ),
+    },
+    {
+      key: "action",
+      header: "İşlem",
+      cell: (row) => (
+        <div className="flex flex-wrap gap-2 sm:flex-nowrap">
+          <Button size="sm" icon="pencil" variant="secondary" onClick={() => navigate(`${editBase}/${row.id}`)}>
+            Düzenle
+          </Button>
+          <RowConfirm
+            question={`“${row.name}” kartı silinsin mi? Stok geçmişi varsa silinmez.`}
+            confirmLabel="Sil"
+            pending={pendingId === row.id}
+            onConfirm={() => {
+              void onDelete(row.id);
+            }}
+          />
+        </div>
+      ),
+    },
+  ];
+
   const showSiteFilter = siteScope === "admin" ? scope.sites.length > 0 : scope.sites.length > 1;
   const waiting = scope.sitesLoading || (siteScope === "member" && scope.siteId === undefined);
 
   return (
     <div className="flex flex-col gap-section">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-heading font-semibold">Malzeme</h1>
-        <Button className="w-full sm:w-auto" onClick={() => navigate(newPath)}>
+      <PageHeader title="Malzeme" description="Malzeme kartları ve güncel miktarlar.">
+        <Button icon="plus" className="w-full sm:w-auto" onClick={() => navigate(newPath)}>
           Yeni malzeme
         </Button>
-      </div>
+      </PageHeader>
       {notice ? (
         <Toast
           tone="success"
@@ -98,12 +139,16 @@ export function MaterialList({ siteScope, newPath }: MaterialListProps) {
           onClose={() => navigate(location.pathname + location.search, { replace: true })}
         />
       ) : null}
+      {actionNotice ? (
+        <Toast tone="success" message={actionNotice} onClose={() => setActionNotice(null)} />
+      ) : null}
+      {actionError ? (
+        <Toast tone="danger" message={actionError} onClose={() => setActionError(null)} />
+      ) : null}
       {scope.sitesError ? (
-        <p role="alert" className="text-body text-danger">
-          {scope.sitesError}
-        </p>
+        <Alert>{scope.sitesError}</Alert>
       ) : waiting ? (
-        <Spinner />
+        <Skeleton />
       ) : siteScope === "member" && scope.sites.length === 0 ? (
         <EmptyState
           title="Bağlı şantiye yok."
@@ -112,7 +157,7 @@ export function MaterialList({ siteScope, newPath }: MaterialListProps) {
       ) : (
         <>
           {showSiteFilter ? (
-            <div className="max-w-xl">
+            <FilterBar>
               <ChoiceField
                 id="malzeme-santiye"
                 label="Şantiye"
@@ -126,21 +171,29 @@ export function MaterialList({ siteScope, newPath }: MaterialListProps) {
                   </option>
                 ))}
               </ChoiceField>
-            </div>
+            </FilterBar>
           ) : scope.siteName ? (
-            <p className="text-body">Şantiye: {scope.siteName}</p>
+            <p className="text-body text-muted">
+              Şantiye: <span className="font-semibold text-ink">{scope.siteName}</span>
+            </p>
           ) : null}
           {scope.hasMoreSites ? (
             <p className="text-helper text-muted">Listede ilk 20 şantiye vardır.</p>
           ) : null}
           {loading ? (
-            <Spinner />
+            <Skeleton />
           ) : error ? (
-            <p role="alert" className="text-body text-danger">
-              {error}
-            </p>
+            <Alert>{error}</Alert>
           ) : rows.length === 0 ? (
-            <EmptyState title="Malzeme kartı yok." description="Yeni malzeme kartı ekleyin." />
+            <EmptyState
+              title="Malzeme kartı yok."
+              description="Yeni malzeme kartı ekleyin."
+              action={
+                <Button icon="plus" onClick={() => navigate(newPath)}>
+                  Yeni malzeme
+                </Button>
+              }
+            />
           ) : (
             <>
               <DataTable

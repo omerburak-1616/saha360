@@ -1,10 +1,12 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, Navigate } from "react-router-dom";
+import { Alert } from "../../components/ui/Alert.tsx";
 import { Button } from "../../components/ui/Button.tsx";
 import { Card } from "../../components/ui/Card.tsx";
 import { TextField } from "../../components/ui/TextField.tsx";
 import { updatePassword } from "./api.ts";
+import { AuthLayout } from "./AuthLayout.tsx";
 import { shellPath, useSession } from "./session-state.ts";
 import { AuthLoading } from "./session.tsx";
 
@@ -25,20 +27,18 @@ export function ResetPasswordPage() {
   }
   if (!recovery) {
     return (
-      <main className="flex min-h-svh items-center justify-center bg-canvas px-4 py-6">
-        <div className="w-full max-w-md">
-          <h1 className="mb-6 text-heading font-semibold">Saha360</h1>
+      <AuthLayout>
+          <h1 className="mb-6 text-heading font-semibold text-navy">Hesabınıza erişin</h1>
           <Card title="Yeni parola">
             <p className="text-body">
               Parola sıfırlama bağlantısı geçersiz. Giriş sayfasından yeni bağlantı
               isteyin.
             </p>
-            <Link to="/giris" className="mt-6 inline-block text-body text-ink">
+            <Link to="/giris" className="mt-4 inline-flex min-h-11 items-center font-semibold text-accent hover:underline">
               Giriş sayfası
             </Link>
           </Card>
-        </div>
-      </main>
+        </AuthLayout>
     );
   }
 
@@ -64,9 +64,8 @@ export function ResetPasswordPage() {
   }
 
   return (
-    <main className="flex min-h-svh items-center justify-center bg-canvas px-4 py-6">
-      <div className="w-full max-w-md">
-        <h1 className="mb-6 text-heading font-semibold">Saha360</h1>
+    <AuthLayout>
+        <h1 className="mb-6 text-heading font-semibold text-navy">Hesabınıza erişin</h1>
         <Card title="Yeni parola">
           <form className="flex flex-col gap-6" noValidate onSubmit={onSubmit}>
             <TextField
@@ -96,16 +95,13 @@ export function ResetPasswordPage() {
               }}
             />
             {formError ? (
-              <p role="alert" className="text-helper text-danger">
-                {formError}
-              </p>
+              <Alert>{formError}</Alert>
             ) : null}
-            <Button type="submit" className="w-full sm:w-auto" disabled={pending}>
+            <Button type="submit" className="w-full" disabled={pending}>
               {pending ? "Kaydediliyor" : "Parolayı kaydet"}
             </Button>
           </form>
         </Card>
-      </div>
-    </main>
+      </AuthLayout>
   );
 }

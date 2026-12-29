@@ -1,14 +1,12 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
-import { useSession } from "../../features/auth/session-state.ts";
-import { Button } from "../ui/Button.tsx";
-
-export type ShellNavItem = {
-  label: string;
-  to: string;
-  end?: boolean;
-};
+import { useLocation } from "react-router-dom";
+import { readPreference, savePreference } from "../../lib/theme.ts";
+import { Icon } from "../ui/Icon.tsx";
+import { AccountMenu } from "./AccountMenu.tsx";
+import { Brand } from "./Brand.tsx";
+import { ShellNav } from "./ShellNav.tsx";
+import type { ShellNavItem } from "./ShellNav.tsx";
 
 type AppShellProps = {
   roleLabel: string;
@@ -16,130 +14,130 @@ type AppShellProps = {
   children: ReactNode;
 };
 
+const MENU_KEY = "saha360.menu";
+
+function isWithin(pathname: string, to: string): boolean {
+  return pathname === to || pathname.startsWith(`${to}/`);
+}
+
+function currentSection(items: readonly ShellNavItem[], pathname: string): string[] {
+  const item = items.find((entry) =>
+    entry.end ? pathname === entry.to : isWithin(pathname, entry.to),
+  );
+  if (!item) {
+    return [];
+  }
+  const child = item.children?.find((entry) => isWithin(pathname, entry.to));
+  return child ? [item.label, child.label] : [item.label];
+}
+
 export function AppShell({ roleLabel, items, children }: AppShellProps) {
-  const [menuOpen, setMenuOpen] = useState(false);
+  const { pathname } = useLocation();
+  const drawerRef = useRef<HTMLDialogElement>(null);
+  const [collapsed, setCollapsed] = useState(() => readPreference(MENU_KEY) === "dar");
+  const section = currentSection(items, pathname);
+
+  // Masaüstü genişliğinde panel gizlenir; açık kalırsa sayfa tıklanamaz olur.
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const closeDrawer = () => drawerRef.current?.close();
+    desktop.addEventListener("change", closeDrawer);
+    return () => desktop.removeEventListener("change", closeDrawer);
+  }, []);
+
+  function toggleCollapsed() {
+    savePreference(MENU_KEY, collapsed ? null : "dar");
+    setCollapsed(!collapsed);
+  }
+
+  const toggleLabel = collapsed ? "Menüyü genişlet" : "Menüyü daralt";
+  const iconButton =
+    "size-11 shrink-0 cursor-pointer items-center justify-center rounded-card border border-line text-navy transition-colors hover:border-accent hover:bg-accent-soft";
 
   return (
-    <div className="min-h-svh bg-canvas text-ink">
-      <div className="lg:flex">
-        <header className="border-b border-ink/10 bg-surface lg:hidden">
-          <div className="flex items-center justify-between gap-4 px-4 py-4">
-            <div>
-              <p className="text-helper text-muted">Saha360</p>
-              <p className="text-body font-semibold">{roleLabel}</p>
-              <Link to="/" className="text-helper text-muted">
-                Ana sayfa
-              </Link>
-            </div>
-            <div className="flex items-center gap-2">
-              <SignOutButton />
-              <button
-                type="button"
-                className="rounded-card px-4 py-2 text-body font-semibold"
-                aria-expanded={menuOpen}
-                aria-controls="kabuk-menu"
-                onClick={() => setMenuOpen((open) => !open)}
-              >
-                {menuOpen ? "Menüyü kapat" : "Menü"}
-              </button>
-            </div>
+    <div className="min-h-svh bg-canvas text-ink lg:flex">
+      <aside
+        id="kenar-menu"
+        className={`sticky top-0 z-40 hidden h-svh shrink-0 flex-col overflow-hidden bg-sidebar text-sidebar-ink transition-[width] duration-200 ease-out lg:flex ${
+          collapsed ? "w-[72px]" : "w-64"
+        }`}
+      >
+        <div className="flex h-16 shrink-0 items-center px-4">
+          <Brand caption={roleLabel} iconOnly={collapsed} />
+        </div>
+        <nav aria-label="Ana menü" className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 py-4 [scrollbar-width:none]">
+          <ShellNav items={items} collapsed={collapsed} />
+        </nav>
+      </aside>
+
+      <dialog
+        ref={drawerRef}
+        id="mobil-menu"
+        aria-label="Ana menü"
+        className="drawer m-0 h-dvh w-72 max-w-[85vw] bg-sidebar p-0 text-sidebar-ink shadow-raised lg:hidden"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) {
+            event.currentTarget.close();
+          }
+        }}
+      >
+        <div className="flex h-full flex-col">
+          <div className="flex h-16 shrink-0 items-center justify-between px-4">
+            <Brand caption={roleLabel} />
+            <button
+              type="button"
+              aria-label="Menüyü kapat"
+              className="flex size-11 cursor-pointer items-center justify-center rounded-card transition-colors hover:bg-white/10"
+              onClick={() => drawerRef.current?.close()}
+            >
+              <Icon name="close" className="size-6" />
+            </button>
           </div>
-          {menuOpen ? (
-            <nav id="kabuk-menu" aria-label="Ana menü" className="border-t border-ink/10 px-4 py-4">
-              <ShellNav items={items} onNavigate={() => setMenuOpen(false)} />
-            </nav>
-          ) : null}
+          <nav aria-label="Ana menü" className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
+            <ShellNav items={items} onNavigate={() => drawerRef.current?.close()} />
+          </nav>
+        </div>
+      </dialog>
+
+      <div className="min-w-0 flex-1">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line bg-surface px-4 lg:px-6">
+          <button
+            type="button"
+            aria-label="Menüyü aç"
+            aria-haspopup="dialog"
+            aria-controls="mobil-menu"
+            className={`flex lg:hidden ${iconButton}`}
+            onClick={() => drawerRef.current?.showModal()}
+          >
+            <Icon name="menu" className="size-6" />
+          </button>
+          <button
+            type="button"
+            aria-label={toggleLabel}
+            title={toggleLabel}
+            aria-expanded={!collapsed}
+            aria-controls="kenar-menu"
+            className={`hidden lg:flex ${iconButton}`}
+            onClick={toggleCollapsed}
+          >
+            <Icon name="panel" className="size-6" />
+          </button>
+          <p className="min-w-0 flex-1 truncate text-title font-semibold text-navy">
+            {section.map((label, index) => (
+              <span key={label} className={index < section.length - 1 ? "font-normal text-muted" : ""}>
+                {label}
+                {index < section.length - 1 ? " / " : ""}
+              </span>
+            ))}
+          </p>
+          <AccountMenu roleLabel={roleLabel} />
         </header>
-
-        <aside className="hidden w-[240px] shrink-0 border-r border-ink/10 bg-surface lg:flex lg:flex-col">
-          <div className="sticky top-0 flex h-svh flex-col px-4 py-4">
-            <p className="text-helper text-muted">Saha360</p>
-            <p className="text-body font-semibold">{roleLabel}</p>
-            <nav aria-label="Ana menü" className="mt-6">
-              <ShellNav items={items} />
-            </nav>
-            <div className="mt-auto flex flex-col gap-4">
-              <Link to="/" className="text-helper text-muted">
-                Ana sayfa
-              </Link>
-              <SignOutButton fullWidth />
-            </div>
+        <main className="mx-auto w-full max-w-[1280px] min-w-0 px-4 py-6 lg:px-6">
+          <div key={pathname} className="page-enter">
+            {children}
           </div>
-        </aside>
-
-        <main className="min-w-0 flex-1">
-          <div className="mx-auto w-full min-w-0 max-w-[1120px] px-4 py-6">{children}</div>
         </main>
       </div>
     </div>
-  );
-}
-
-function SignOutButton({ fullWidth = false }: { fullWidth?: boolean }) {
-  const navigate = useNavigate();
-  const { signOut } = useSession();
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function onSignOut() {
-    setPending(true);
-    setError(null);
-    try {
-      await signOut();
-      navigate("/giris", { replace: true });
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Çıkış yapılamadı.");
-      setPending(false);
-    }
-  }
-
-  return (
-    <div className={fullWidth ? "flex flex-col gap-2" : undefined}>
-      <Button
-        variant="secondary"
-        className={fullWidth ? "w-full" : undefined}
-        disabled={pending}
-        onClick={() => {
-          void onSignOut();
-        }}
-      >
-        {pending ? "Çıkış yapılıyor" : "Çıkış"}
-      </Button>
-      {error ? (
-        <p role="alert" className="text-helper text-danger">
-          {error}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-function ShellNav({
-  items,
-  onNavigate,
-}: {
-  items: readonly ShellNavItem[];
-  onNavigate?: () => void;
-}) {
-  return (
-    <ul className="flex flex-col gap-2">
-      {items.map((item) => (
-        <li key={item.to}>
-          <NavLink
-            to={item.to}
-            end={item.end}
-            className={({ isActive }) =>
-              [
-                "block rounded-card px-4 py-2 text-body hover:bg-canvas",
-                isActive ? "bg-canvas font-semibold" : "",
-              ].join(" ")
-            }
-            onClick={onNavigate}
-          >
-            {item.label}
-          </NavLink>
-        </li>
-      ))}
-    </ul>
   );
 }

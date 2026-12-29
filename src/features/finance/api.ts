@@ -32,6 +32,10 @@ export type FinanceListRow = {
   note: string;
 };
 
+export type FinanceRecord = FinanceInput & {
+  id: string;
+};
+
 export type FinanceFilter = {
   siteId: string | null;
   from: string | null;
@@ -227,6 +231,32 @@ export async function sumFinanceEntries(input: FinanceFilter): Promise<FinanceTo
   return { income, expense, truncated };
 }
 
+export async function readFinanceEntry(id: string): Promise<FinanceRecord | null> {
+  if (!isUuid(id)) {
+    return null;
+  }
+  const { data, error } = await supabase
+    .from("finance_entries")
+    .select("id, site_id, kind, amount, category, entry_date, note")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) {
+    throw userError(error, "Kayıt bulunamadı.");
+  }
+  if (!data || !isKind(data.kind)) {
+    return null;
+  }
+  return {
+    id: data.id,
+    siteId: data.site_id,
+    kind: data.kind,
+    amount: readAmount(data.amount),
+    category: data.category,
+    entryDate: data.entry_date,
+    note: data.note,
+  };
+}
+
 export async function createFinanceEntry(input: FinanceInput, createdBy: string): Promise<void> {
   if (!isUuid(createdBy) || !isUuid(input.siteId) || !isIsoDate(input.entryDate)) {
     throw new Error("Kayıt bulunamadı.");
@@ -245,5 +275,51 @@ export async function createFinanceEntry(input: FinanceInput, createdBy: string)
   });
   if (error) {
     throw userError(error, "Kayıt eklenemedi.");
+  }
+}
+
+export async function updateFinanceEntry(id: string, input: FinanceInput): Promise<void> {
+  if (!isUuid(id) || !isUuid(input.siteId) || !isIsoDate(input.entryDate)) {
+    throw new Error("Kayıt bulunamadı.");
+  }
+  if (input.amount <= 0) {
+    throw new Error("Tutar sıfırdan büyük olmalıdır.");
+  }
+  const { data, error } = await supabase
+    .from("finance_entries")
+    .update({
+      site_id: input.siteId,
+      kind: input.kind,
+      amount: input.amount,
+      category: input.category,
+      entry_date: input.entryDate,
+      note: input.note,
+    })
+    .eq("id", id)
+    .select("id")
+    .maybeSingle();
+  if (error) {
+    throw userError(error, "Kayıt güncellenemedi.");
+  }
+  if (!data) {
+    throw new Error("Kayıt bulunamadı.");
+  }
+}
+
+export async function deleteFinanceEntry(id: string): Promise<void> {
+  if (!isUuid(id)) {
+    throw new Error("Kayıt bulunamadı.");
+  }
+  const { data, error } = await supabase
+    .from("finance_entries")
+    .delete()
+    .eq("id", id)
+    .select("id")
+    .maybeSingle();
+  if (error) {
+    throw userError(error, "Kayıt silinemedi.");
+  }
+  if (!data) {
+    throw new Error("Kayıt bulunamadı.");
   }
 }

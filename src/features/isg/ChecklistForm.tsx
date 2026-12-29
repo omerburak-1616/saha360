@@ -1,22 +1,33 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
+import { Skeleton } from "../../components/ui/Skeleton.tsx";
+import { PageHeader } from "../../components/ui/PageHeader.tsx";
+import { Alert } from "../../components/ui/Alert.tsx";
 import { Button } from "../../components/ui/Button.tsx";
 import { Card } from "../../components/ui/Card.tsx";
 import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
 import { EmptyState } from "../../components/ui/EmptyState.tsx";
-import { Spinner } from "../../components/ui/Spinner.tsx";
 import { TextField } from "../../components/ui/TextField.tsx";
 import { focusFirst } from "../../lib/input.ts";
 import { useSession } from "../auth/session-state.ts";
 import { listSiteChoices } from "../sites/api.ts";
 import type { SiteChoice } from "../sites/api.ts";
-import { canManageIsg, createChecklist, isgPath, parseChecklistForm } from "./api.ts";
+import {
+  canManageIsg,
+  createChecklist,
+  isgPath,
+  parseChecklistForm,
+  readChecklist,
+  updateChecklist,
+} from "./api.ts";
 import { IsgDisclaimer, IsgSectionNav } from "./chrome.tsx";
 
 export function ChecklistForm() {
   const navigate = useNavigate();
+  const { checklistId } = useParams();
   const { profile } = useSession();
+  const editing = Boolean(checklistId);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [sites, setSites] = useState<SiteChoice[]>([]);
@@ -24,6 +35,7 @@ export function ChecklistForm() {
   const [siteId, setSiteId] = useState("");
   const [title, setTitle] = useState("");
   const [items, setItems] = useState<string[]>([""]);
+  const [itemIds, setItemIds] = useState<string[]>([]);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -34,13 +46,30 @@ export function ChecklistForm() {
       return;
     }
     let cancelled = false;
-    void listSiteChoices()
-      .then((result) => {
+    void Promise.all([
+      listSiteChoices(),
+      checklistId ? readChecklist(checklistId) : Promise.resolve(null),
+    ])
+      .then(([result, record]) => {
         if (cancelled) {
           return;
         }
         setSites(result.rows);
         setHasMoreSites(result.hasMore);
+        if (checklistId && !record) {
+          setLoadError("Kayıt bulunamadı.");
+          return;
+        }
+        if (record) {
+          setSiteId(record.siteId);
+          setTitle(record.title);
+          setItems(record.items.map((item) => item.label));
+          setItemIds(record.items.map((item) => item.id));
+          if (!result.rows.some((site) => site.id === record.siteId)) {
+            setSites([{ id: record.siteId, name: "Kayıtlı şantiye" }, ...result.rows]);
+          }
+          return;
+        }
         if (result.rows.length === 1) {
           setSiteId(result.rows[0].id);
         }
@@ -58,13 +87,11 @@ export function ChecklistForm() {
     return () => {
       cancelled = true;
     };
-  }, [allowed]);
+  }, [allowed, checklistId]);
 
   if (!profile || !allowed) {
     return (
-      <p role="alert" className="text-body text-danger">
-        Bu işlem için yetkiniz yok.
-      </p>
+      <Alert>Bu işlem için yetkiniz yok.</Alert>
     );
   }
 
@@ -90,6 +117,16 @@ export function ChecklistForm() {
     setFieldErrors({});
     setPending(true);
     try {
+      if (checklistId) {
+        await updateChecklist(
+          checklistId,
+          parsed.value.siteId,
+          parsed.value.title,
+          parsed.value.items.map((label, index) => ({ id: itemIds[index] ?? "", label })),
+        );
+        navigate(listPath, { replace: true, state: { notice: "Kontrol listesi güncellendi." } });
+        return;
+      }
       await createChecklist(parsed.value, profile.id);
       navigate(listPath, { replace: true, state: { notice: "Kontrol listesi kaydedildi." } });
     } catch (caught) {
@@ -99,19 +136,17 @@ export function ChecklistForm() {
   }
 
   if (loading) {
-    return <Spinner />;
+    return <Skeleton variant="form" />;
   }
   if (loadError) {
     return (
-      <p role="alert" className="text-body text-danger">
-        {loadError}
-      </p>
+      <Alert>{loadError}</Alert>
     );
   }
   if (sites.length === 0) {
     return (
       <div className="flex flex-col gap-section">
-        <h1 className="text-heading font-semibold">Yeni kontrol listesi</h1>
+        <PageHeader title={editing ? "Kontrol listesini düzenle" : "Yeni kontrol listesi"} />
         <EmptyState
           title={profile.role === "admin" ? "Henüz şantiye yok." : "Bağlı şantiye yok."}
           description={
@@ -126,21 +161,20 @@ export function ChecklistForm() {
 
   return (
     <div className="flex flex-col gap-section">
-      <h1 className="text-heading font-semibold">Yeni kontrol listesi</h1>
+      <PageHeader title={editing ? "Kontrol listesini düzenle" : "Yeni kontrol listesi"} />
       <IsgSectionNav role={profile.role} />
       <IsgDisclaimer />
       {formError ? (
-        <p role="alert" className="text-body text-danger">
-          {formError}
-        </p>
+        <Alert>{formError}</Alert>
       ) : null}
       <Card>
-        <form noValidate className="flex max-w-xl flex-col gap-4" onSubmit={onSubmit}>
+        <form noValidate className="form-grid" onSubmit={onSubmit}>
           <ChoiceField
             id="checklist-site"
             label="Şantiye"
             required
             value={siteId}
+            disabled={editing}
             error={fieldErrors["checklist-site"]}
             onChange={(event) => setSiteId(event.target.value)}
           >
@@ -178,7 +212,7 @@ export function ChecklistForm() {
                   setItems(next);
                 }}
               />
-              {items.length > 1 ? (
+              {!editing && items.length > 1 ? (
                 <Button
                   variant="secondary"
                   className="w-full sm:w-auto"
@@ -190,7 +224,7 @@ export function ChecklistForm() {
               ) : null}
             </div>
           ))}
-          {items.length < 30 ? (
+          {!editing && items.length < 30 ? (
             <Button
               variant="secondary"
               className="w-full sm:w-auto"
@@ -200,7 +234,7 @@ export function ChecklistForm() {
               Madde ekle
             </Button>
           ) : null}
-          <div className="flex flex-col gap-4 sm:flex-row">
+          <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row">
             <Button type="submit" className="w-full sm:w-auto" disabled={pending}>
               {pending ? "Kaydediliyor" : "Kaydet"}
             </Button>

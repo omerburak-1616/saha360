@@ -1,10 +1,14 @@
 import type { ReactNode } from "react";
 import { NavLink, useSearchParams } from "react-router-dom";
+import { Skeleton } from "../../components/ui/Skeleton.tsx";
+import { PageHeader } from "../../components/ui/PageHeader.tsx";
+import { FilterBar } from "../../components/ui/FilterBar.tsx";
+import { Alert } from "../../components/ui/Alert.tsx";
 import { Button } from "../../components/ui/Button.tsx";
 import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
 import { EmptyState } from "../../components/ui/EmptyState.tsx";
+import { Icon } from "../../components/ui/Icon.tsx";
 import { ListPager } from "../../components/ui/ListPager.tsx";
-import { Spinner } from "../../components/ui/Spinner.tsx";
 import { Toast } from "../../components/ui/Toast.tsx";
 import type { UserRole } from "../../types/database.ts";
 import type { SiteScope, SiteScopeMode } from "../sites/useSiteScope.ts";
@@ -19,7 +23,12 @@ const SECTIONS = [
 ] as const;
 
 export function IsgDisclaimer() {
-  return <p className="text-helper text-muted">{ISG_DISCLAIMER}</p>;
+  return (
+    <p className="flex items-center gap-2 text-helper text-muted">
+      <Icon name="info" className="size-4" />
+      {ISG_DISCLAIMER}
+    </p>
+  );
 }
 
 export function IsgSectionNav({ role }: { role: UserRole }) {
@@ -27,7 +36,7 @@ export function IsgSectionNav({ role }: { role: UserRole }) {
   const site = params.get("santiye");
   const paths = isgPath(role);
   return (
-    <nav aria-label="İş güvenliği bölümleri" className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+    <nav aria-label="İş güvenliği bölümleri" className="grid grid-cols-2 gap-1 rounded-card border border-line bg-surface p-1 sm:flex">
       {SECTIONS.map((section) => {
         const path = paths[section.key];
         const to = site ? `${path}?santiye=${encodeURIComponent(site)}` : path;
@@ -37,8 +46,8 @@ export function IsgSectionNav({ role }: { role: UserRole }) {
             to={to}
             className={({ isActive }) =>
               [
-                "block rounded-card px-4 py-2 text-body hover:bg-canvas",
-                isActive ? "bg-canvas font-semibold" : "",
+                "flex min-h-11 items-center justify-center rounded-card px-4 text-center text-helper font-semibold transition-colors duration-150",
+                isActive ? "bg-accent-soft text-accent" : "text-muted hover:bg-canvas hover:text-ink",
               ].join(" ")
             }
           >
@@ -67,6 +76,7 @@ type IsgListShellProps = {
   actionNotice: string | null;
   onActionNoticeClose: () => void;
   actionError: string | null;
+  onActionErrorClose: () => void;
   loading: boolean;
   error: string | null;
   empty: boolean;
@@ -95,6 +105,7 @@ export function IsgListShell({
   actionNotice,
   onActionNoticeClose,
   actionError,
+  onActionErrorClose,
   loading,
   error,
   empty,
@@ -110,14 +121,13 @@ export function IsgListShell({
 
   return (
     <div className="flex flex-col gap-section">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-heading font-semibold">{title}</h1>
+      <PageHeader title={title}>
         {newPath ? (
-          <Button className="w-full sm:w-auto" onClick={onNew}>
+          <Button icon="plus" className="w-full sm:w-auto" onClick={onNew}>
             {newLabel}
           </Button>
         ) : null}
-      </div>
+      </PageHeader>
       <IsgSectionNav role={role} />
       <IsgDisclaimer />
       {notice ? <Toast tone="success" message={notice} onClose={onNoticeClose} /> : null}
@@ -125,16 +135,12 @@ export function IsgListShell({
         <Toast tone="success" message={actionNotice} onClose={onActionNoticeClose} />
       ) : null}
       {actionError ? (
-        <p role="alert" className="text-body text-danger">
-          {actionError}
-        </p>
+        <Toast tone="danger" message={actionError} onClose={onActionErrorClose} />
       ) : null}
       {scope.sitesError ? (
-        <p role="alert" className="text-body text-danger">
-          {scope.sitesError}
-        </p>
+        <Alert>{scope.sitesError}</Alert>
       ) : waiting ? (
-        <Spinner />
+        <Skeleton />
       ) : siteScope === "member" && scope.sites.length === 0 ? (
         <EmptyState
           title="Bağlı şantiye yok."
@@ -142,7 +148,7 @@ export function IsgListShell({
         />
       ) : (
         <>
-          <div className="grid max-w-xl gap-4">
+          <FilterBar>
             {showSiteFilter ? (
               <ChoiceField
                 id={`${statusId}-santiye`}
@@ -158,7 +164,9 @@ export function IsgListShell({
                 ))}
               </ChoiceField>
             ) : scope.siteName ? (
-              <p className="text-body">Şantiye: {scope.siteName}</p>
+              <p className="text-body text-muted">
+              Şantiye: <span className="font-semibold text-ink">{scope.siteName}</span>
+            </p>
             ) : null}
             <ChoiceField
               id={statusId}
@@ -173,18 +181,32 @@ export function IsgListShell({
                 </option>
               ))}
             </ChoiceField>
-          </div>
+          </FilterBar>
           {scope.hasMoreSites ? (
             <p className="text-helper text-muted">Listede ilk 20 şantiye vardır.</p>
           ) : null}
           {loading ? (
-            <Spinner />
+            <Skeleton />
           ) : error ? (
-            <p role="alert" className="text-body text-danger">
-              {error}
-            </p>
+            <Alert>{error}</Alert>
           ) : empty ? (
-            <EmptyState title="Bu şantiyede kayıt yok." description={emptyDescription} />
+            <EmptyState
+              title={
+                status !== ""
+                  ? "Bu filtrede kayıt yok."
+                  : scope.siteId
+                    ? "Bu şantiyede kayıt yok."
+                    : "Henüz kayıt yok."
+              }
+              description={emptyDescription}
+              action={
+                newPath ? (
+                  <Button icon="plus" onClick={onNew}>
+                    {newLabel}
+                  </Button>
+                ) : undefined
+              }
+            />
           ) : (
             <>
               {children}

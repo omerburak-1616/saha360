@@ -1,17 +1,21 @@
 import { useEffect, useState } from "react";
+import { Skeleton } from "../../components/ui/Skeleton.tsx";
+import { PageHeader } from "../../components/ui/PageHeader.tsx";
+import { FilterBar } from "../../components/ui/FilterBar.tsx";
+import { Alert } from "../../components/ui/Alert.tsx";
 import { Button } from "../../components/ui/Button.tsx";
+import { RowConfirm } from "../../components/ui/RowConfirm.tsx";
 import { ChoiceField } from "../../components/ui/ChoiceField.tsx";
 import { DataTable } from "../../components/ui/DataTable.tsx";
 import type { DataTableColumn } from "../../components/ui/DataTable.tsx";
 import { EmptyState } from "../../components/ui/EmptyState.tsx";
 import { ListPager } from "../../components/ui/ListPager.tsx";
-import { Spinner } from "../../components/ui/Spinner.tsx";
 import { Toast } from "../../components/ui/Toast.tsx";
 import { formatTrDate } from "../../lib/format.ts";
 import { useSession } from "../auth/session-state.ts";
 import { useSiteScope } from "../sites/useSiteScope.ts";
 import type { SiteScopeMode } from "../sites/useSiteScope.ts";
-import { MIME_LABEL, formatFileSize, listDocuments, openDocument } from "./api.ts";
+import { MIME_LABEL, deleteDocument, formatFileSize, listDocuments, openDocument } from "./api.ts";
 import type { FileListRow } from "./api.ts";
 import { FileUpload } from "./FileUpload.tsx";
 
@@ -33,6 +37,8 @@ export function FileList({ siteScope }: FileListProps) {
   const [notice, setNotice] = useState<string | null>(null);
   const [openingId, setOpeningId] = useState<string | null>(null);
   const [openError, setOpenError] = useState<string | null>(null);
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const canDelete = profile?.role === "admin" || profile?.role === "santiye_sefi";
   const [load, setLoad] = useState<FileLoad | null>(null);
   const listActive = scope.siteId !== undefined && !(siteScope === "member" && scope.siteId === null);
   const queryKey = listActive ? `${scope.siteId ?? ""}|${scope.page}|${reloadKey}` : "";
@@ -87,7 +93,21 @@ export function FileList({ siteScope }: FileListProps) {
     }
   }
 
-  const columns: readonly DataTableColumn<FileListRow>[] = [
+  async function onDelete(row: FileListRow) {
+    setPendingId(row.id);
+    setOpenError(null);
+    try {
+      await deleteDocument(row);
+      setNotice("Belge silindi.");
+      setReloadKey((value) => value + 1);
+    } catch (caught) {
+      setOpenError(caught instanceof Error ? caught.message : "Belge silinemedi.");
+    } finally {
+      setPendingId(null);
+    }
+  }
+
+  const columns: DataTableColumn<FileListRow>[] = [
     { key: "site", header: "Şantiye", cell: (row) => row.siteName },
     { key: "name", header: "Ad", wrap: true, cell: (row) => row.fileName },
     { key: "mime", header: "Tür", cell: (row) => MIME_LABEL[row.mime] ?? "—" },
@@ -105,12 +125,28 @@ export function FileList({ siteScope }: FileListProps) {
       key: "open",
       header: "Dosya",
       cell: (row) => (
-        <Button disabled={openingId === row.id} onClick={() => void onOpen(row)}>
+        <Button size="sm" variant="secondary" icon="file" disabled={openingId === row.id} onClick={() => void onOpen(row)}>
           {openingId === row.id ? "Açılıyor" : "Aç"}
         </Button>
       ),
     },
   ];
+  if (canDelete) {
+    columns.push({
+      key: "delete",
+      header: "İşlem",
+      cell: (row) => (
+        <RowConfirm
+          question={`“${row.fileName}” belgesi silinsin mi?`}
+          confirmLabel="Sil"
+          pending={pendingId === row.id}
+          onConfirm={() => {
+            void onDelete(row);
+          }}
+        />
+      ),
+    });
+  }
 
   const showSiteFilter = siteScope === "admin" ? scope.sites.length > 0 : scope.sites.length > 1;
   const waiting = scope.sitesLoading || (siteScope === "member" && scope.siteId === undefined);
@@ -118,14 +154,12 @@ export function FileList({ siteScope }: FileListProps) {
 
   return (
     <div className="flex flex-col gap-section">
-      <h1 className="text-heading font-semibold">Belgeler</h1>
+      <PageHeader title="Belgeler" description="Şantiye fotoğrafları ve belgeleri." />
       {notice ? <Toast tone="success" message={notice} onClose={() => setNotice(null)} /> : null}
       {scope.sitesError ? (
-        <p role="alert" className="text-body text-danger">
-          {scope.sitesError}
-        </p>
+        <Alert>{scope.sitesError}</Alert>
       ) : waiting ? (
-        <Spinner />
+        <Skeleton />
       ) : siteScope === "member" && scope.sites.length === 0 ? (
         <EmptyState
           title="Bağlı şantiye yok."
@@ -139,7 +173,7 @@ export function FileList({ siteScope }: FileListProps) {
       ) : (
         <>
           {showSiteFilter ? (
-            <div className="max-w-xl">
+            <FilterBar>
               <ChoiceField
                 id="belge-santiye"
                 label="Şantiye"
@@ -153,9 +187,11 @@ export function FileList({ siteScope }: FileListProps) {
                   </option>
                 ))}
               </ChoiceField>
-            </div>
+            </FilterBar>
           ) : scope.siteName ? (
-            <p className="text-body">Şantiye: {scope.siteName}</p>
+            <p className="text-body text-muted">
+              Şantiye: <span className="font-semibold text-ink">{scope.siteName}</span>
+            </p>
           ) : null}
           {scope.hasMoreSites ? (
             <p className="text-helper text-muted">Listede ilk 20 şantiye vardır.</p>
@@ -170,19 +206,17 @@ export function FileList({ siteScope }: FileListProps) {
               }}
             />
           ) : (
-            <p className="text-helper text-muted">Yüklemek için şantiye seçin.</p>
+            <Alert tone="info">
+              Tüm şantiyelerin belgeleri listeleniyor. Belge yüklemek için filtreden tek bir şantiye seçin.
+            </Alert>
           )}
           {openError ? (
-            <p role="alert" className="text-body text-danger">
-              {openError}
-            </p>
+            <Toast tone="danger" message={openError} onClose={() => setOpenError(null)} />
           ) : null}
           {loading ? (
-            <Spinner />
+            <Skeleton />
           ) : error ? (
-            <p role="alert" className="text-body text-danger">
-              {error}
-            </p>
+            <Alert>{error}</Alert>
           ) : rows.length === 0 ? (
             <EmptyState
               title="Belge yok."
